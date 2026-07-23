@@ -45,6 +45,14 @@ The scene is intentionally accelerated and visually scaled. The educational
 readouts use SI physics values, but the animation is not a full spacecraft
 trajectory or orbital propagator.
 
+## Scientific sound
+
+Select **Enable sound** to hear procedural sonification driven by Earth spin,
+object speed, altitude, mode, and interface actions. The tones make silent data
+audible; they do not represent sound traveling through space. The sound is
+generated locally, uses no microphone, and is included in session video when
+enabled.
+
 ## Recording
 
 Select **Record** to capture:
@@ -86,6 +94,8 @@ npm test
 
 - `index.html` — layout, controls, lesson drawer, recording UI, and styles
 - `main.js` — Three.js scene and normalized simulation state
+- `audio.js` — procedural Web Audio voices, cues, and controls
+- `audio-mapping.js` — safe physics-to-sound parameter mapping
 - `physics.js` — pure equations, validation, and unit formatting
 - `lesson.js` — six lesson stages and information popovers
 - `session.js` — deterministic event logging and explanations

@@ -10,6 +10,14 @@ const lessonSource = await readFile(
   new URL('../lesson.js', import.meta.url),
   'utf8',
 );
+const mainSource = await readFile(
+  new URL('../main.js', import.meta.url),
+  'utf8',
+);
+const buildSource = await readFile(
+  new URL('../scripts/build-sites.mjs', import.meta.url),
+  'utf8',
+);
 
 test('lesson, recording, popover, and summary shells exist', () => {
   for (const id of [
@@ -56,4 +64,18 @@ test('sound controls and scientific explanation are present', () => {
   assert.match(html, /id="audio-volume"/);
   assert.match(html, /data-info="audio"/);
   assert.match(lessonSource, /sound does not travel through a vacuum/i);
+});
+
+test('main initializes audio and gives its stream to the recorder', () => {
+  assert.match(mainSource, /import \{ initAudio \} from '.\/audio\.js'/);
+  assert.match(mainSource, /const audio = initAudio\(\)/);
+  assert.match(
+    mainSource,
+    /initRecorder\(\{\s*canvas,\s*getAudioStream: audio\.getRecordingStream,\s*\}\)/,
+  );
+});
+
+test('production build includes both audio modules', () => {
+  assert.match(buildSource, /'audio\.js'/);
+  assert.match(buildSource, /'audio-mapping\.js'/);
 });

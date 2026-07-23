@@ -8,6 +8,7 @@ import {
   formatDistance,
   formatSpeed,
 } from './physics.js';
+import { initAudio } from './audio.js';
 import { initLesson } from './lesson.js';
 import { initRecorder } from './recorder.js';
 
@@ -426,7 +427,11 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+const audio = initAudio();
 initLesson();
-initRecorder({ canvas });
+initRecorder({
+  canvas,
+  getAudioStream: audio.getRecordingStream,
+});
 resetLaunch();
 tick();

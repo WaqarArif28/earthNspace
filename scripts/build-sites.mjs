@@ -14,6 +14,8 @@ const serverRoot = join(distRoot, 'server');
 const assets = [
   'index.html',
   'main.js',
+  'audio.js',
+  'audio-mapping.js',
   'physics.js',
   'lesson.js',
   'session.js',

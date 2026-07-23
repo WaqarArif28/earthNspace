@@ -7,6 +7,7 @@ import {
   formatDistance,
   formatSpeed,
 } from './physics.js';
+import { initLesson } from './lesson.js';
 
 // ---------- constants ----------
 const EARTH_RADIUS = 5;
@@ -420,5 +421,6 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+initLesson();
 resetLaunch();
 tick();

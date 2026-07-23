@@ -204,6 +204,11 @@ export const INFO_CONTENT = {
     body:
       'These generated tones turn speed, altitude, and mode changes into sound. Sound does not travel through a vacuum; the audio is an educational display of otherwise silent data.',
   },
+  'real-defaults': {
+    title: 'Real Earth defaults',
+    body:
+      'Restores inertia mode, Earth’s real 1.0× rotation rate in the equations, play, and relaunch. Latitude and altitude remain unchanged because they are scenario choices, not universal constants.',
+  },
 };
 
 export function getLessonView(index, snapshot = FALLBACK_SNAPSHOT) {

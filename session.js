@@ -61,6 +61,9 @@ function describeAction(event) {
     return `[${time}] ${labels[name] ?? name} changed to ${value}${suffix}.`;
   }
   if (event.type === 'relaunch') return `[${time}] Object relaunched.`;
+  if (event.type === 'defaults') {
+    return `[${time}] Restored Real Earth defaults and relaunched.`;
+  }
   if (event.type === 'play') {
     return `[${time}] Simulation ${event.value ? 'resumed' : 'paused'}.`;
   }

@@ -318,6 +318,12 @@
     color: var(--text-secondary);
     font-size: 11px;
   }
+  .defaults-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .defaults-row .info-btn { flex: 0 0 auto; }
 
   .lesson-step {
     color: var(--accent-teal);
@@ -564,6 +570,11 @@
   <section class="section btn-row">
     <button type="button" class="btn primary" id="btn-play" onclick="togglePlay()">Pause</button>
     <button type="button" class="btn" onclick="resetLaunch()">Relaunch</button>
+  </section>
+
+  <section class="section defaults-row">
+    <button type="button" class="btn" id="btn-real-defaults" onclick="useRealEarthDefaults()">Real Earth defaults</button>
+    <button type="button" class="info-btn" data-info="real-defaults" aria-label="About Real Earth defaults" aria-expanded="false">i</button>
   </section>
 
   <section class="section audio-card">

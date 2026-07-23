@@ -58,6 +58,20 @@ test('events are stored relative to the recording start and invalid data is igno
   assert.equal(session.events[0].elapsedMs, 500);
 });
 
+test('summary records when Real Earth defaults are restored', () => {
+  const session = createSession(1000);
+  appendSessionEvent(session, {
+    at: 1500,
+    type: 'defaults',
+    value: { mode: 'inertia', spinMultiplier: 1 },
+  });
+
+  assert.match(
+    summarizeSession(session),
+    /Restored Real Earth defaults and relaunched/,
+  );
+});
+
 test('text download uses an attached link and revokes the URL after the click', () => {
   const actions = [];
   const anchor = {

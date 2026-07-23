@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { getRealEarthDefaults } from './defaults.js';
 import {
   EARTH_RADIUS_M,
   advanceObjectAngle,
@@ -308,6 +309,27 @@ window.togglePlay = () => {
 window.resetLaunch = () => {
   resetLaunch();
   emitAction('relaunch', true);
+};
+window.useRealEarthDefaults = () => {
+  Object.assign(state, getRealEarthDefaults(state));
+  document.getElementById('sl-omega').value = '1';
+  document.getElementById('val-omega').textContent = '1.0×';
+  document.getElementById('btn-play').textContent = 'Pause';
+  document.getElementById('btn-mode-inertia').classList.add('active');
+  document
+    .getElementById('btn-mode-hover')
+    .classList.remove('active', 'mode-hover');
+  document
+    .getElementById('btn-mode-inertia')
+    .setAttribute('aria-pressed', 'true');
+  document
+    .getElementById('btn-mode-hover')
+    .setAttribute('aria-pressed', 'false');
+  resetLaunch();
+  emitAction('defaults', {
+    mode: state.mode,
+    spinMultiplier: state.omegaMult,
+  });
 };
 
 let camAnimFrom = null, camAnimTo = null, camAnimT = 1;

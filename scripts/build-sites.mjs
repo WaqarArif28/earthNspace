@@ -16,6 +16,7 @@ const assets = [
   'main.js',
   'audio.js',
   'audio-mapping.js',
+  'defaults.js',
   'physics.js',
   'lesson.js',
   'session.js',

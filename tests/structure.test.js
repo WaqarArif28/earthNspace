@@ -55,7 +55,7 @@ test('mode and view choices use semantic buttons', () => {
 
 test('all physics and audio terms have accessible information buttons', () => {
   const matches = html.match(/class="info-btn"/g) ?? [];
-  assert.equal(matches.length, 10);
+  assert.equal(matches.length, 11);
   assert.doesNotMatch(html, /class="info-btn"[^>]*aria-label=""/);
 });
 
@@ -78,4 +78,11 @@ test('main initializes audio and gives its stream to the recorder', () => {
 test('production build includes both audio modules', () => {
   assert.match(buildSource, /'audio\.js'/);
   assert.match(buildSource, /'audio-mapping\.js'/);
+  assert.match(buildSource, /'defaults\.js'/);
+});
+
+test('Real Earth defaults control explains its scientific scope', () => {
+  assert.match(html, /id="btn-real-defaults"/);
+  assert.match(html, /data-info="real-defaults"/);
+  assert.match(lessonSource, /latitude and altitude remain unchanged/i);
 });

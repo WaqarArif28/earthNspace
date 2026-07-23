@@ -1,0 +1,5 @@
+.worktrees/
+*.webm
+earth-inertia-session-*.txt
+.DS_Store
+Thumbs.db

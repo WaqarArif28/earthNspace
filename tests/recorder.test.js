@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   canRecordCanvas,
   chooseRecordingMimeType,
+  createMediaRecorder,
   formatElapsed,
 } from '../recorder.js';
 
@@ -29,4 +30,29 @@ test('canvas recording support requires both browser APIs', () => {
   );
   assert.equal(canRecordCanvas({}, class MediaRecorder {}), false);
   assert.equal(canRecordCanvas({ captureStream() {} }, undefined), false);
+});
+
+test('recorder falls back to browser defaults when a claimed codec is rejected', () => {
+  const attempts = [];
+  class FallbackRecorder {
+    static isTypeSupported() {
+      return true;
+    }
+
+    constructor(stream, options) {
+      attempts.push(options?.mimeType ?? 'browser-default');
+      if (options) throw new Error('codec rejected for this stream');
+      this.stream = stream;
+      this.mimeType = 'video/webm';
+    }
+  }
+
+  const recorder = createMediaRecorder({ id: 'canvas-stream' }, FallbackRecorder);
+  assert.equal(recorder.mimeType, 'video/webm');
+  assert.deepEqual(attempts, [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    'browser-default',
+  ]);
 });

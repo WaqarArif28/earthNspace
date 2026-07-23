@@ -34,11 +34,42 @@ export function canRecordCanvas(canvas, MediaRecorderClass) {
   );
 }
 
+export function createMediaRecorder(stream, MediaRecorderClass) {
+  const candidates = [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+  ];
+  let lastError;
+
+  for (const mimeType of candidates) {
+    if (
+      typeof MediaRecorderClass.isTypeSupported === 'function' &&
+      !MediaRecorderClass.isTypeSupported(mimeType)
+    ) {
+      continue;
+    }
+    try {
+      return new MediaRecorderClass(stream, { mimeType });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  try {
+    return new MediaRecorderClass(stream);
+  } catch (error) {
+    throw lastError ?? error;
+  }
+}
+
 function downloadObjectUrl(documentRef, href, filename) {
   const anchor = documentRef.createElement('a');
   anchor.href = href;
   anchor.download = filename;
+  documentRef.body.append(anchor);
   anchor.click();
+  anchor.remove();
 }
 
 export function initRecorder({
@@ -157,8 +188,7 @@ export function initRecorder({
 
     try {
       captureStream = canvas.captureStream(30);
-      const mimeType = chooseRecordingMimeType(MediaRecorderClass);
-      mediaRecorder = new MediaRecorderClass(captureStream, { mimeType });
+      mediaRecorder = createMediaRecorder(captureStream, MediaRecorderClass);
       mediaRecorder.addEventListener('dataavailable', event => {
         if (event.data?.size > 0) chunks.push(event.data);
       });

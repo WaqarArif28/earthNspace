@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   appendSessionEvent,
   createSession,
+  downloadText,
   summarizeSession,
 } from '../session.js';
 
@@ -55,4 +56,47 @@ test('events are stored relative to the recording start and invalid data is igno
   appendSessionEvent(session, null);
   assert.equal(session.events.length, 1);
   assert.equal(session.events[0].elapsedMs, 500);
+});
+
+test('text download uses an attached link and revokes the URL after the click', () => {
+  const actions = [];
+  const anchor = {
+    click: () => actions.push('click'),
+    remove: () => actions.push('remove'),
+  };
+  const documentRef = {
+    body: {
+      append: element => {
+        assert.equal(element, anchor);
+        actions.push('append');
+      },
+    },
+    createElement: () => anchor,
+  };
+  const urlRef = {
+    createObjectURL: () => {
+      actions.push('create');
+      return 'blob:test';
+    },
+    revokeObjectURL: value => actions.push(`revoke:${value}`),
+  };
+  const timerRef = callback => {
+    actions.push('schedule');
+    callback();
+  };
+
+  downloadText('session.txt', 'physics', {
+    documentRef,
+    urlRef,
+    timerRef,
+  });
+
+  assert.deepEqual(actions, [
+    'create',
+    'append',
+    'click',
+    'remove',
+    'schedule',
+    'revoke:blob:test',
+  ]);
 });

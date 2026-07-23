@@ -140,7 +140,11 @@ export function summarizeSession(session) {
 export function downloadText(
   filename,
   text,
-  { documentRef = document, urlRef = URL } = {},
+  {
+    documentRef = document,
+    urlRef = URL,
+    timerRef = (callback, delay) => setTimeout(callback, delay),
+  } = {},
 ) {
   const blob = new Blob([String(text)], {
     type: 'text/plain;charset=utf-8',
@@ -149,6 +153,8 @@ export function downloadText(
   const anchor = documentRef.createElement('a');
   anchor.href = href;
   anchor.download = filename;
+  documentRef.body.append(anchor);
   anchor.click();
-  urlRef.revokeObjectURL(href);
+  anchor.remove();
+  timerRef(() => urlRef.revokeObjectURL(href), 1000);
 }

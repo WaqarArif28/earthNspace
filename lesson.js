@@ -199,6 +199,11 @@ export const INFO_CONTENT = {
     body:
       'Drift is the angle between the rotating launch point and the object around Earth’s center, wrapped to the shorter direction.',
   },
+  audio: {
+    title: 'Scientific sonification',
+    body:
+      'These generated tones turn speed, altitude, and mode changes into sound. Sound does not travel through a vacuum; the audio is an educational display of otherwise silent data.',
+  },
 };
 
 export function getLessonView(index, snapshot = FALLBACK_SNAPSHOT) {
@@ -260,6 +265,7 @@ export function initLesson({ root = document, target = window } = {}) {
     root.body.classList.add('lesson-visible');
     render();
     closeButton.focus();
+    emitLessonAction('open');
   }
 
   function close() {
@@ -267,6 +273,13 @@ export function initLesson({ root = document, target = window } = {}) {
     panel.setAttribute('aria-hidden', 'true');
     root.body.classList.remove('lesson-visible');
     openButton.focus();
+    emitLessonAction('close');
+  }
+
+  function emitLessonAction(value) {
+    target.dispatchEvent(new CustomEvent('simulation:action', {
+      detail: { type: 'lesson', value, at: Date.now() },
+    }));
   }
 
   function emitStage() {

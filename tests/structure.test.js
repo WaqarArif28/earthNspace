@@ -6,6 +6,10 @@ const html = await readFile(
   new URL('../index.html', import.meta.url),
   'utf8',
 );
+const lessonSource = await readFile(
+  new URL('../lesson.js', import.meta.url),
+  'utf8',
+);
 
 test('lesson, recording, popover, and summary shells exist', () => {
   for (const id of [
@@ -41,8 +45,15 @@ test('mode and view choices use semantic buttons', () => {
   }
 });
 
-test('all nine physics terms have accessible information buttons', () => {
+test('all physics and audio terms have accessible information buttons', () => {
   const matches = html.match(/class="info-btn"/g) ?? [];
-  assert.equal(matches.length, 9);
+  assert.equal(matches.length, 10);
   assert.doesNotMatch(html, /class="info-btn"[^>]*aria-label=""/);
+});
+
+test('sound controls and scientific explanation are present', () => {
+  assert.match(html, /id="audio-toggle"/);
+  assert.match(html, /id="audio-volume"/);
+  assert.match(html, /data-info="audio"/);
+  assert.match(lessonSource, /sound does not travel through a vacuum/i);
 });

@@ -29,3 +29,31 @@ export function mapSnapshotToAudio(snapshot = {}, playing = true) {
 export function shouldPlayCue(lastPlayedAt, now, minimumGapMs) {
   return Number(now) - Number(lastPlayedAt) >= Number(minimumGapMs);
 }
+
+export function cueForAction(type, value) {
+  const cues = {
+    mode: {
+      name: value === 'hover' ? 'hover' : 'inertia',
+      minimumGapMs: 120,
+    },
+    parameter: { name: 'parameter', minimumGapMs: 70 },
+    view: { name: 'click', minimumGapMs: 90 },
+    trail: { name: 'click', minimumGapMs: 90 },
+    radii: { name: 'click', minimumGapMs: 90 },
+    play: {
+      name: value ? 'play' : 'pause',
+      minimumGapMs: 120,
+    },
+    relaunch: { name: 'launch', minimumGapMs: 250 },
+    record: {
+      name: value === 'start' ? 'record-start' : 'record-stop',
+      minimumGapMs: 250,
+    },
+    lesson: {
+      name: value === 'open' ? 'lesson-open' : 'lesson-close',
+      minimumGapMs: 160,
+    },
+  };
+
+  return cues[type] ?? { name: 'click', minimumGapMs: 100 };
+}

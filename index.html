@@ -302,6 +302,22 @@
     background: var(--accent-coral);
     box-shadow: 0 0 0 4px var(--accent-coral-dim);
   }
+  .audio-card {
+    padding: 11px;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    background: linear-gradient(
+      135deg,
+      rgba(61, 218, 208, 0.08),
+      rgba(255, 255, 255, 0.025)
+    );
+  }
+  .audio-card .btn { width: 100%; }
+  .audio-volume-row {
+    margin: 11px 0 0;
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
 
   .lesson-step {
     color: var(--accent-teal);
@@ -548,6 +564,22 @@
   <section class="section btn-row">
     <button type="button" class="btn primary" id="btn-play" onclick="togglePlay()">Pause</button>
     <button type="button" class="btn" onclick="resetLaunch()">Relaunch</button>
+  </section>
+
+  <section class="section audio-card">
+    <div class="row">
+      <span class="label-with-info">
+        <span>Scientific sound</span>
+        <button type="button" class="info-btn" data-info="audio" aria-label="About scientific sonification" aria-expanded="false">i</button>
+      </span>
+      <span class="val" id="audio-status" aria-live="polite">Off</span>
+    </div>
+    <button type="button" class="btn" id="audio-toggle" aria-pressed="false">Enable sound</button>
+    <div class="row audio-volume-row">
+      <label for="audio-volume">Volume</label>
+      <span class="val" id="audio-volume-value">60%</span>
+    </div>
+    <input type="range" id="audio-volume" min="0" max="100" step="1" value="60" disabled>
   </section>
 
   <section class="section">

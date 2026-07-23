@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  cueForAction,
   mapSnapshotToAudio,
   shouldPlayCue,
 } from '../audio-mapping.js';
@@ -53,4 +54,26 @@ test('hover texture is absent in the physical inertia mode', () => {
 test('cue throttling rejects rapid repeats', () => {
   assert.equal(shouldPlayCue(1000, 1040, 80), false);
   assert.equal(shouldPlayCue(1000, 1080, 80), true);
+});
+
+test('actions map to restrained named cue families', () => {
+  assert.deepEqual(cueForAction('mode', 'hover'), {
+    name: 'hover',
+    minimumGapMs: 120,
+  });
+  assert.deepEqual(
+    cueForAction('parameter', { name: 'spinMultiplier' }),
+    {
+      name: 'parameter',
+      minimumGapMs: 70,
+    },
+  );
+  assert.deepEqual(cueForAction('relaunch', true), {
+    name: 'launch',
+    minimumGapMs: 250,
+  });
+  assert.deepEqual(cueForAction('lesson', 'open'), {
+    name: 'lesson-open',
+    minimumGapMs: 160,
+  });
 });

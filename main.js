@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  EARTH_RADIUS_M,
+  buildPhysicsSnapshot,
+  formatAcceleration,
+  formatDistance,
+  formatSpeed,
+} from './physics.js';
 
 // ---------- constants ----------
 const EARTH_RADIUS = 5;
@@ -216,51 +223,88 @@ function resetLaunch() {
 }
 
 // ---------- UI wiring ----------
+function emitAction(type, value) {
+  window.dispatchEvent(new CustomEvent('simulation:action', {
+    detail: { type, value, at: Date.now() },
+  }));
+}
+
 window.onOmega = (v) => {
   state.omegaMult = parseFloat(v);
-  document.getElementById('val-omega').textContent = state.omegaMult.toFixed(1) + '×';
+  document.getElementById('val-omega').textContent =
+    `${state.omegaMult.toFixed(1)}×`;
+  emitAction('parameter', { name: 'spinMultiplier', value: state.omegaMult });
 };
 window.onLat = (v) => {
   state.latDeg = parseFloat(v);
   const d = document.getElementById('val-lat');
-  d.textContent = Math.abs(state.latDeg).toFixed(0) + '°' + (state.latDeg >= 0 ? 'N' : 'S');
+  d.textContent =
+    `${Math.abs(state.latDeg).toFixed(0)}°${state.latDeg >= 0 ? 'N' : 'S'}`;
   resetLaunch();
+  emitAction('parameter', { name: 'latitudeDeg', value: state.latDeg });
 };
 window.onAlt = (v) => {
   state.maxAltMult = parseFloat(v);
-  document.getElementById('val-alt').textContent = state.maxAltMult.toFixed(1) + '×R';
+  document.getElementById('val-alt').textContent =
+    `${state.maxAltMult.toFixed(1)}×R`;
+  emitAction('parameter', {
+    name: 'maxAltitudeRadius',
+    value: state.maxAltMult,
+  });
 };
 window.setMode = (m) => {
   state.mode = m;
   document.getElementById('btn-mode-inertia').classList.toggle('active', m === 'inertia');
   document.getElementById('btn-mode-hover').classList.toggle('active', m === 'hover');
   document.getElementById('btn-mode-hover').classList.toggle('mode-hover', m === 'hover');
+  document.getElementById('btn-mode-inertia').setAttribute(
+    'aria-pressed',
+    String(m === 'inertia'),
+  );
+  document.getElementById('btn-mode-hover').setAttribute(
+    'aria-pressed',
+    String(m === 'hover'),
+  );
   resetLaunch();
+  emitAction('mode', m);
 };
 window.setView = (v) => {
   ['orbit', 'top', 'side'].forEach(id =>
     document.getElementById('btn-view-' + id).classList.toggle('active', id === v)
   );
+  ['orbit', 'top', 'side'].forEach(id =>
+    document.getElementById(`btn-view-${id}`).setAttribute(
+      'aria-pressed',
+      String(id === v),
+    )
+  );
   const dist = camera.position.length() || 22;
   if (v === 'top') animateCamera(new THREE.Vector3(0.001, dist, 0.001));
   if (v === 'side') animateCamera(new THREE.Vector3(dist, 0, 0));
   if (v === 'orbit') animateCamera(new THREE.Vector3(16, 11, 16));
+  emitAction('view', v);
 };
 window.toggleTrail = (checked) => {
   state.showTrail = checked;
   trailLine.visible = checked;
+  emitAction('trail', checked);
 };
 window.toggleRadii = (checked) => {
   state.showRadii = checked;
   radiusLineTeal.visible = checked;
   radiusLineCoral.visible = checked;
   altLine.visible = checked;
+  emitAction('radii', checked);
 };
 window.togglePlay = () => {
   state.playing = !state.playing;
   document.getElementById('btn-play').textContent = state.playing ? 'Pause' : 'Play';
+  emitAction('play', state.playing);
 };
-window.resetLaunch = resetLaunch;
+window.resetLaunch = () => {
+  resetLaunch();
+  emitAction('relaunch', true);
+};
 
 let camAnimFrom = null, camAnimTo = null, camAnimT = 1;
 function animateCamera(target) {
@@ -272,11 +316,20 @@ function animateCamera(target) {
 // ---------- main loop ----------
 const clock = new THREE.Clock();
 
-function updateReadout(groundSpeed, objectSpeed, driftDeg) {
-  document.getElementById('ro-ground').textContent = groundSpeed.toFixed(2) + ' u/s';
-  document.getElementById('ro-object').textContent = objectSpeed.toFixed(2) + ' u/s';
-  document.getElementById('ro-drift').textContent = driftDeg.toFixed(1) + '°';
+function setText(id, value) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = value;
 }
+
+function updateReadout(physics) {
+  setText('ro-ground', formatSpeed(physics.groundSpeedMps));
+  setText('ro-object', formatSpeed(physics.objectSpeedMps));
+  setText('ro-drift', `${physics.driftDeg.toFixed(1)}°`);
+  setText('ro-altitude', formatDistance(physics.altitudeM));
+  setText('ro-gravity', formatAcceleration(physics.gravityMps2));
+}
+
+let lastPhysicsDispatch = 0;
 
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -288,7 +341,6 @@ function tick() {
   earthGroup.rotation.y = state.earthAngle;
 
   const latRad = THREE.MathUtils.degToRad(state.latDeg);
-  const cosLat = Math.cos(latRad);
 
   // launch marker sits at fixed local longitude 0 on the rotating earthGroup
   launchMarker.position.copy(positionOnSphere(EARTH_RADIUS * 1.01, latRad, 0));
@@ -335,12 +387,26 @@ function tick() {
     trailGeo.attributes.position.needsUpdate = true;
   }
 
-  // readouts
-  const groundSpeed = BASE_OMEGA * state.omegaMult * EARTH_RADIUS * cosLat;
-  const objectAngularSpeed = state.mode === 'inertia' ? BASE_OMEGA * state.omegaMult : 0;
-  const objectSpeed = objectAngularSpeed * altitude * cosLat;
-  const driftDeg = THREE.MathUtils.radToDeg(Math.abs(objectAngle - launchWorldAngle));
-  updateReadout(groundSpeed, objectSpeed, driftDeg);
+  // Real-world educational readouts. The scene itself is accelerated and scaled.
+  const altitudeM =
+    state.ascentT * (state.maxAltMult - 1) * EARTH_RADIUS_M;
+  const physics = buildPhysicsSnapshot({
+    latitudeDeg: state.latDeg,
+    altitudeM,
+    spinMultiplier: state.omegaMult,
+    earthAngleRad: launchWorldAngle,
+    objectAngleRad: objectAngle,
+    mode: state.mode,
+  });
+  updateReadout(physics);
+
+  const now = performance.now();
+  if (now - lastPhysicsDispatch >= 100) {
+    lastPhysicsDispatch = now;
+    window.dispatchEvent(new CustomEvent('simulation:update', {
+      detail: physics,
+    }));
+  }
 
   // camera animation
   if (camAnimT < 1) {

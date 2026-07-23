@@ -60,6 +60,23 @@ test('snapshot exposes live equation operands and safe values', () => {
   assert.ok(Number.isFinite(result.gravityMps2));
 });
 
+test('mode changes retained speed and relative landing speed', () => {
+  const shared = {
+    latitudeDeg: 0,
+    altitudeM: 100_000,
+    spinMultiplier: 1,
+    earthAngleRad: 0.5,
+    objectAngleRad: 0.25,
+  };
+  const inertia = buildPhysicsSnapshot({ ...shared, mode: 'inertia' });
+  const hover = buildPhysicsSnapshot({ ...shared, mode: 'hover' });
+
+  assert.equal(inertia.objectSpeedMps, inertia.groundSpeedMps);
+  assert.equal(inertia.landingRelativeSpeedMps, 0);
+  assert.equal(hover.objectSpeedMps, 0);
+  assert.equal(hover.landingRelativeSpeedMps, hover.groundSpeedMps);
+});
+
 test('formatters include understandable units', () => {
   assert.equal(formatSpeed(465.1), '465.1 m/s (1,674 km/h)');
   assert.equal(formatDistance(100_000), '100 km');

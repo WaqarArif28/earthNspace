@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  EARTH_RADIUS_M,
+  EARTH_OMEGA_RAD_S,
+  angularDriftDeg,
+  buildPhysicsSnapshot,
+  formatAcceleration,
+  formatDistance,
+  formatSpeed,
+  gravityAtRadius,
+  tangentialSpeed,
+} from '../physics.js';
+
+test('equatorial surface speed is about 465 m/s', () => {
+  assert.ok(
+    Math.abs(
+      tangentialSpeed(EARTH_OMEGA_RAD_S, EARTH_RADIUS_M, 0) - 465.1,
+    ) < 0.5,
+  );
+});
+
+test('latitude reduces tangential speed and poles approach zero', () => {
+  const equator = tangentialSpeed(EARTH_OMEGA_RAD_S, EARTH_RADIUS_M, 0);
+  assert.ok(
+    Math.abs(
+      tangentialSpeed(EARTH_OMEGA_RAD_S, EARTH_RADIUS_M, 60) - equator / 2,
+    ) < 0.5,
+  );
+  assert.ok(
+    tangentialSpeed(EARTH_OMEGA_RAD_S, EARTH_RADIUS_M, 90) < 1e-10,
+  );
+});
+
+test('gravity follows inverse square distance', () => {
+  const surface = gravityAtRadius(EARTH_RADIUS_M);
+  const doubleRadius = gravityAtRadius(EARTH_RADIUS_M * 2);
+  assert.ok(Math.abs(doubleRadius - surface / 4) < 0.01);
+});
+
+test('drift wraps across a full turn', () => {
+  assert.equal(
+    angularDriftDeg(2 * Math.PI - 0.1, 0.1).toFixed(1),
+    '11.5',
+  );
+});
+
+test('snapshot exposes live equation operands and safe values', () => {
+  const result = buildPhysicsSnapshot({
+    latitudeDeg: 35,
+    altitudeM: 100_000,
+    spinMultiplier: 1,
+    earthAngleRad: 1,
+    objectAngleRad: 0.8,
+    mode: 'inertia',
+  });
+  assert.equal(result.mode, 'inertia');
+  assert.ok(Number.isFinite(result.groundSpeedMps));
+  assert.ok(Number.isFinite(result.syncSpeedMps));
+  assert.ok(Number.isFinite(result.gravityMps2));
+});
+
+test('formatters include understandable units', () => {
+  assert.equal(formatSpeed(465.1), '465.1 m/s (1,674 km/h)');
+  assert.equal(formatDistance(100_000), '100 km');
+  assert.equal(formatAcceleration(9.80665), '9.81 m/s²');
+});

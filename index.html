@@ -1,195 +1,620 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Why you land back where you started — an inertia model</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why don't you land somewhere else? — An interactive physics lesson</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --bg-deep:#05070c;
-    --panel-bg:rgba(15,18,26,0.72);
-    --panel-border:rgba(255,255,255,0.09);
-    --accent-teal:#3ddad0;
-    --accent-teal-dim:rgba(61,218,208,0.18);
-    --accent-coral:#ff7a5c;
-    --accent-coral-dim:rgba(255,122,92,0.18);
-    --text-primary:#eef1f4;
-    --text-secondary:#9aa3ad;
-    --text-muted:#5c6570;
-  }
-  *{box-sizing:border-box;}
-  html,body{
-    margin:0; padding:0; width:100%; height:100%;
-    background:var(--bg-deep);
-    font-family:'Inter',sans-serif;
-    color:var(--text-primary);
-    overflow:hidden;
-  }
-  #scene{ position:fixed; inset:0; display:block; width:100%; height:100%; }
-
-  h1.title{
-    position:fixed; top:20px; left:24px; z-index:5;
-    font-family:'Space Grotesk',sans-serif; font-weight:500; font-size:15px;
-    color:var(--text-secondary); letter-spacing:0.02em; margin:0;
-    max-width:340px; line-height:1.5; pointer-events:none;
-  }
-  h1.title span{ color:var(--text-primary); font-weight:700; }
-
-  .hud{
-    position:fixed; top:20px; right:20px; z-index:10;
-    width:308px;
-    background:var(--panel-bg);
-    border:0.5px solid var(--panel-border);
-    border-radius:14px;
-    backdrop-filter:blur(14px);
-    padding:18px 18px 16px;
-    max-height:calc(100vh - 40px);
-    overflow-y:auto;
-  }
-  .hud::-webkit-scrollbar{ width:6px; }
-  .hud::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.12); border-radius:3px; }
-
-  .hud h2{
-    font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:500;
-    text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted);
-    margin:0 0 12px;
-  }
-  .section{ margin-bottom:18px; }
-  .section:last-child{ margin-bottom:0; }
-
-  .row{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
-  .row label{ font-size:13px; color:var(--text-secondary); }
-  .row .val{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-primary); }
-
-  input[type=range]{
-    width:100%; -webkit-appearance:none; appearance:none;
-    height:3px; border-radius:2px; background:rgba(255,255,255,0.14);
-    outline:none; margin:8px 0 2px;
-  }
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
-    background:var(--accent-teal); cursor:pointer; border:2px solid #0b0d12;
-  }
-  input[type=range]::-moz-range-thumb{
-    width:14px; height:14px; border-radius:50%; background:var(--accent-teal);
-    cursor:pointer; border:2px solid #0b0d12;
+  :root {
+    --bg-deep: #05070c;
+    --panel-bg: rgba(15, 18, 26, 0.88);
+    --panel-border: rgba(255, 255, 255, 0.1);
+    --surface: rgba(255, 255, 255, 0.045);
+    --accent-teal: #3ddad0;
+    --accent-teal-dim: rgba(61, 218, 208, 0.16);
+    --accent-coral: #ff7a5c;
+    --accent-coral-dim: rgba(255, 122, 92, 0.17);
+    --text-primary: #eef1f4;
+    --text-secondary: #aab2bc;
+    --text-muted: #707a86;
   }
 
-  .toggle-group{ display:flex; gap:6px; }
-  .toggle-btn{
-    flex:1; padding:8px 6px; font-size:12px; font-family:'Inter',sans-serif; font-weight:500;
-    background:rgba(255,255,255,0.04); border:0.5px solid var(--panel-border);
-    color:var(--text-secondary); border-radius:8px; cursor:pointer; text-align:center;
-    transition:all .15s ease; line-height:1.35;
+  * { box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
   }
-  .toggle-btn:hover{ background:rgba(255,255,255,0.07); color:var(--text-primary); }
-  .toggle-btn.active{
-    background:var(--accent-teal-dim); border-color:var(--accent-teal);
-    color:var(--accent-teal);
+  button, input { font: inherit; }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
-  .toggle-btn.active.mode-hover{
-    background:var(--accent-coral-dim); border-color:var(--accent-coral); color:var(--accent-coral);
+  [hidden] { display: none !important; }
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
-  .checkbox-row{ display:flex; align-items:center; gap:8px; margin-bottom:8px; cursor:pointer; user-select:none; }
-  .checkbox-row input{ accent-color:var(--accent-teal); width:15px; height:15px; cursor:pointer; }
-  .checkbox-row span{ font-size:13px; color:var(--text-secondary); }
-
-  .btn-row{ display:flex; gap:8px; }
-  .btn{
-    flex:1; padding:9px; font-size:12.5px; font-weight:500; font-family:'Inter',sans-serif;
-    border-radius:8px; border:0.5px solid var(--panel-border); cursor:pointer;
-    background:rgba(255,255,255,0.04); color:var(--text-primary); transition:all .15s ease;
+  .title {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    z-index: 5;
+    max-width: 370px;
+    margin: 0;
+    color: var(--text-secondary);
+    font: 500 15px/1.5 'Space Grotesk', sans-serif;
+    letter-spacing: 0.02em;
+    pointer-events: none;
   }
-  .btn:hover{ background:rgba(255,255,255,0.09); }
-  .btn.primary{ background:var(--accent-teal); color:#04211f; border-color:var(--accent-teal); font-weight:700; }
-  .btn.primary:hover{ background:#52e3da; }
-
-  .readout{
-    background:rgba(255,255,255,0.03); border-radius:10px; padding:12px 14px;
-    border:0.5px solid var(--panel-border);
+  .title strong { color: var(--text-primary); font-weight: 700; }
+  .scale-note {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 7px;
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font: 500 10px/1 'Inter', sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
-  .readout .line{ display:flex; justify-content:space-between; font-size:12px; padding:3px 0; }
-  .readout .line .k{ color:var(--text-secondary); }
-  .readout .line .v{ font-family:'JetBrains Mono',monospace; color:var(--text-primary); }
-  .readout .line .v.coral{ color:var(--accent-coral); }
-  .readout .line .v.teal{ color:var(--accent-teal); }
-  .divider{ height:0.5px; background:var(--panel-border); margin:4px 0 8px; }
 
-  .legend-note{
-    font-size:11.5px; color:var(--text-muted); line-height:1.5; margin-top:10px;
+  .panel {
+    position: fixed;
+    z-index: 10;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    background: var(--panel-bg);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.34);
+    backdrop-filter: blur(16px);
+    scrollbar-width: thin;
   }
-  .legend-note .dot{ display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px; }
+  .hud {
+    right: 20px;
+    width: 320px;
+    padding: 18px;
+  }
+  .lesson-panel {
+    left: 20px;
+    width: min(390px, calc(100vw - 380px));
+    min-width: 340px;
+    padding: 20px;
+    transform: translateX(calc(-100% - 28px));
+    opacity: 0;
+    visibility: hidden;
+    transition: transform 180ms ease, opacity 180ms ease, visibility 180ms;
+  }
+  .lesson-panel.open {
+    transform: translateX(0);
+    opacity: 1;
+    visibility: visible;
+  }
 
-  @media (max-width: 720px){
-    .hud{ width:calc(100vw - 32px); right:16px; top:auto; bottom:16px; max-height:46vh; }
-    h1.title{ display:none; }
+  .panel-heading, .row, .readout-line, .record-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .panel-heading { margin-bottom: 14px; }
+  .panel h2, .section-title {
+    margin: 0;
+    color: var(--text-muted);
+    font: 500 12px/1.2 'Space Grotesk', sans-serif;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .section { margin-bottom: 18px; }
+  .section:last-child { margin-bottom: 0; }
+  .row { margin-bottom: 6px; }
+  .label-with-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .val {
+    color: var(--text-primary);
+    font: 500 11.5px/1.2 'JetBrains Mono', monospace;
+    text-align: right;
+  }
+
+  .info-btn, .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--panel-border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font: 700 11px/1 'Inter', sans-serif;
+  }
+  .info-btn:hover, .icon-btn:hover {
+    border-color: var(--accent-teal);
+    color: var(--accent-teal);
+  }
+  .icon-btn { width: 28px; height: 28px; font-size: 16px; }
+
+  input[type="range"] {
+    width: 100%;
+    height: 3px;
+    margin: 8px 0 2px;
+    appearance: none;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    appearance: none;
+    border: 2px solid #0b0d12;
+    border-radius: 50%;
+    background: var(--accent-teal);
+  }
+
+  .toggle-group, .btn-row {
+    display: flex;
+    gap: 7px;
+  }
+  .toggle-btn, .btn {
+    flex: 1;
+    padding: 9px 7px;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    transition: 150ms ease;
+  }
+  .toggle-btn:hover, .btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--text-primary);
+  }
+  .toggle-btn.active {
+    border-color: var(--accent-teal);
+    background: var(--accent-teal-dim);
+    color: var(--accent-teal);
+  }
+  .toggle-btn.active.mode-hover {
+    border-color: var(--accent-coral);
+    background: var(--accent-coral-dim);
+    color: var(--accent-coral);
+  }
+  .btn.primary {
+    border-color: var(--accent-teal);
+    background: var(--accent-teal);
+    color: #04211f;
+    font-weight: 700;
+  }
+  .btn.danger {
+    border-color: var(--accent-coral);
+    background: var(--accent-coral-dim);
+    color: var(--accent-coral);
+  }
+  .btn:disabled { cursor: not-allowed; opacity: 0.45; }
+  .lesson-open {
+    width: 100%;
+    margin-bottom: 12px;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .checkbox-row input {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent-teal);
+  }
+  .checkbox-row .info-btn { margin-left: auto; }
+
+  .readout {
+    padding: 11px 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .readout-line {
+    min-height: 28px;
+    font-size: 11.5px;
+  }
+  .readout-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+  }
+  .readout-value {
+    max-width: 53%;
+    color: var(--text-primary);
+    font: 500 10.5px/1.3 'JetBrains Mono', monospace;
+    text-align: right;
+  }
+  .teal { color: var(--accent-teal); }
+  .coral { color: var(--accent-coral); }
+  .divider {
+    height: 1px;
+    margin: 5px 0;
+    background: var(--panel-border);
+  }
+  .legend-note, .fine-print {
+    margin-top: 9px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+  }
+
+  .record-card {
+    padding: 11px;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .record-status {
+    margin-bottom: 8px;
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
+  .record-indicator {
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--text-muted);
+    border-radius: 50%;
+  }
+  .record-indicator.active {
+    border-color: var(--accent-coral);
+    background: var(--accent-coral);
+    box-shadow: 0 0 0 4px var(--accent-coral-dim);
+  }
+
+  .lesson-step {
+    color: var(--accent-teal);
+    font: 600 11px/1 'JetBrains Mono', monospace;
+  }
+  .lesson-title {
+    margin: 9px 0 7px;
+    font: 700 22px/1.2 'Space Grotesk', sans-serif;
+  }
+  .lesson-claim {
+    margin: 0 0 14px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .equation-card {
+    padding: 14px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.2);
+  }
+  .equation-label {
+    margin-bottom: 6px;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .equation {
+    margin: 4px 0 12px;
+    color: var(--accent-teal);
+    font: 500 18px/1.45 'JetBrains Mono', monospace;
+    overflow-wrap: anywhere;
+  }
+  .symbol-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 9px;
+    margin: 0 0 12px;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+  }
+  .symbol-list dt {
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .symbol-list dd { margin: 0; }
+  .calculation-block {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--panel-border);
+  }
+  .calculation-value {
+    color: var(--text-primary);
+    font: 500 11.5px/1.6 'JetBrains Mono', monospace;
+    overflow-wrap: anywhere;
+  }
+  .lesson-result {
+    margin-top: 10px;
+    color: var(--accent-coral);
+    font-weight: 700;
+  }
+  .lesson-meaning {
+    margin: 12px 0 16px;
+    padding: 11px 12px;
+    border-left: 3px solid var(--accent-teal);
+    background: var(--accent-teal-dim);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .info-popover {
+    position: fixed;
+    z-index: 30;
+    width: min(320px, calc(100vw - 32px));
+    padding: 12px 14px;
+    border: 1px solid var(--accent-teal);
+    border-radius: 10px;
+    background: #111720;
+    box-shadow: 0 14px 45px rgba(0, 0, 0, 0.55);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .info-popover strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-primary);
+  }
+
+  dialog {
+    width: min(720px, calc(100vw - 32px));
+    max-height: min(760px, calc(100vh - 32px));
+    padding: 0;
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    background: #10141c;
+    color: var(--text-primary);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+  .dialog-body { padding: 20px; }
+  .session-text {
+    max-height: 50vh;
+    overflow: auto;
+    padding: 14px;
+    border-radius: 10px;
+    background: #070a0f;
+    color: var(--text-secondary);
+    font: 11.5px/1.65 'JetBrains Mono', monospace;
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 900px) {
+    .title { display: none; }
+    .panel {
+      top: auto;
+      right: 16px;
+      bottom: 16px;
+      left: 16px;
+      width: auto;
+      min-width: 0;
+      max-height: 54vh;
+    }
+    .lesson-panel {
+      transform: translateY(calc(100% + 24px));
+      opacity: 0;
+    }
+    .lesson-panel.open {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    body.lesson-visible .hud {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
   }
 </style>
 </head>
 <body>
+<canvas id="scene" aria-label="Interactive rotating Earth and launch trajectory"></canvas>
 
-<canvas id="scene"></canvas>
+<h1 class="title">
+  <strong>Why don't you land somewhere else?</strong><br>
+  Go straight up and watch the sideways motion you already have.
+  <span class="scale-note">Animation accelerated · distances visually scaled</span>
+</h1>
 
-<h1 class="title"><span>Why don't you land somewhere else?</span><br/>Launch an object straight up and watch what its sideways speed does as Earth turns beneath it.</h1>
-
-<div class="hud">
-  <div class="section">
-    <h2>Mode</h2>
-    <div class="toggle-group">
-      <div class="toggle-btn active" id="btn-mode-inertia" onclick="setMode('inertia')">Keeps its<br/>sideways speed</div>
-      <div class="toggle-btn" id="btn-mode-hover" onclick="setMode('hover')">Cancels its<br/>sideways speed</div>
-    </div>
+<aside class="panel lesson-panel" id="lesson-panel" aria-label="Guided physics lesson" aria-hidden="true">
+  <div class="panel-heading">
+    <h2>Guided explanation</h2>
+    <button type="button" class="icon-btn" id="lesson-close" aria-label="Close guided explanation">×</button>
   </div>
+  <div id="lesson-content" aria-live="polite">
+    <div class="lesson-step" id="lesson-step">Step 1 of 6</div>
+    <h3 class="lesson-title" id="lesson-title">You are already moving sideways</h3>
+    <p class="lesson-claim" id="lesson-claim">The ground, atmosphere, and you rotate together before launch.</p>
+    <div class="equation-card">
+      <div class="equation-label">Equation</div>
+      <div class="equation" id="lesson-equation">v = ωR cos(φ)</div>
+      <dl class="symbol-list" id="lesson-symbols"></dl>
+      <div class="calculation-block">
+        <div class="equation-label">Put in the live values</div>
+        <div class="calculation-value" id="lesson-substitution">Waiting for the model…</div>
+        <div class="lesson-result" id="lesson-result"></div>
+      </div>
+    </div>
+    <div class="lesson-meaning" id="lesson-meaning">The launch starts with the same eastward speed as the ground.</div>
+  </div>
+  <div class="btn-row">
+    <button type="button" class="btn" id="lesson-prev">Previous</button>
+    <button type="button" class="btn primary" id="lesson-next">Next step</button>
+  </div>
+</aside>
 
-  <div class="section">
-    <h2>Parameters</h2>
-    <div class="row"><label>Earth's spin rate</label><span class="val" id="val-omega">1.0×</span></div>
+<aside class="panel hud" aria-label="Simulation controls">
+  <button type="button" class="btn primary lesson-open" id="lesson-open">Explain it step by step</button>
+
+  <section class="section">
+    <div class="row">
+      <h2>Mode</h2>
+      <button type="button" class="info-btn" data-info="mode" aria-label="About the simulation modes" aria-expanded="false">i</button>
+    </div>
+    <div class="toggle-group">
+      <button type="button" class="toggle-btn active" id="btn-mode-inertia" aria-pressed="true" onclick="setMode('inertia')">Keeps its<br>sideways speed</button>
+      <button type="button" class="toggle-btn" id="btn-mode-hover" aria-pressed="false" onclick="setMode('hover')">Cancels its<br>sideways speed</button>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">Parameters</h2>
+    <div class="row" style="margin-top:12px">
+      <span class="label-with-info">
+        <label for="sl-omega">Earth's spin rate</label>
+        <button type="button" class="info-btn" data-info="spin-rate" aria-label="About Earth's spin rate" aria-expanded="false">i</button>
+      </span>
+      <span class="val" id="val-omega">1.0×</span>
+    </div>
     <input type="range" id="sl-omega" min="0.1" max="4" step="0.1" value="1" oninput="onOmega(this.value)">
 
-    <div class="row" style="margin-top:12px"><label>Launch latitude</label><span class="val" id="val-lat">35°N</span></div>
+    <div class="row" style="margin-top:12px">
+      <span class="label-with-info">
+        <label for="sl-lat">Launch latitude</label>
+        <button type="button" class="info-btn" data-info="latitude" aria-label="About launch latitude" aria-expanded="false">i</button>
+      </span>
+      <span class="val" id="val-lat">35°N</span>
+    </div>
     <input type="range" id="sl-lat" min="-80" max="80" step="1" value="35" oninput="onLat(this.value)">
 
-    <div class="row" style="margin-top:12px"><label>Max altitude</label><span class="val" id="val-alt">3.0×R</span></div>
-    <input type="range" id="sl-alt" min="1.2" max="6" step="0.1" value="3" oninput="onAlt(this.value)">
-  </div>
-
-  <div class="section">
-    <h2>View</h2>
-    <div class="toggle-group">
-      <div class="toggle-btn active" id="btn-view-orbit" onclick="setView('orbit')">Orbit</div>
-      <div class="toggle-btn" id="btn-view-top" onclick="setView('top')">Top-down</div>
-      <div class="toggle-btn" id="btn-view-side" onclick="setView('side')">Side</div>
+    <div class="row" style="margin-top:12px">
+      <span class="label-with-info">
+        <label for="sl-alt">Maximum altitude</label>
+        <button type="button" class="info-btn" data-info="altitude" aria-label="About maximum altitude" aria-expanded="false">i</button>
+      </span>
+      <span class="val" id="val-alt">3.0×R</span>
     </div>
-  </div>
+    <input type="range" id="sl-alt" min="1.2" max="6" step="0.1" value="3" oninput="onAlt(this.value)">
+  </section>
 
-  <div class="section">
-    <label class="checkbox-row"><input type="checkbox" id="cb-trail" checked onchange="toggleTrail(this.checked)"><span>Show trajectory trail</span></label>
-    <label class="checkbox-row"><input type="checkbox" id="cb-radii" checked onchange="toggleRadii(this.checked)"><span>Show radius guide lines</span></label>
-  </div>
+  <section class="section">
+    <h2 class="section-title">View</h2>
+    <div class="toggle-group" style="margin-top:10px">
+      <button type="button" class="toggle-btn active" id="btn-view-orbit" aria-pressed="true" onclick="setView('orbit')">Orbit</button>
+      <button type="button" class="toggle-btn" id="btn-view-top" aria-pressed="false" onclick="setView('top')">Top-down</button>
+      <button type="button" class="toggle-btn" id="btn-view-side" aria-pressed="false" onclick="setView('side')">Side</button>
+    </div>
+  </section>
 
-  <div class="section btn-row">
-    <button class="btn primary" id="btn-play" onclick="togglePlay()">Pause</button>
-    <button class="btn" onclick="resetLaunch()">Relaunch</button>
-  </div>
+  <section class="section">
+    <label class="checkbox-row">
+      <input type="checkbox" id="cb-trail" checked onchange="toggleTrail(this.checked)">
+      <span>Show trajectory trail</span>
+      <button type="button" class="info-btn" data-info="trajectory" aria-label="About the trajectory trail" aria-expanded="false">i</button>
+    </label>
+    <label class="checkbox-row">
+      <input type="checkbox" id="cb-radii" checked onchange="toggleRadii(this.checked)">
+      <span>Show radius guide lines</span>
+      <button type="button" class="info-btn" data-info="radii" aria-label="About radius guide lines" aria-expanded="false">i</button>
+    </label>
+  </section>
 
-  <div class="section">
-    <h2>Readout</h2>
-    <div class="readout">
-      <div class="line"><span class="k">Ground speed at launch</span><span class="v teal" id="ro-ground">—</span></div>
-      <div class="line"><span class="k">Object's sideways speed</span><span class="v coral" id="ro-object">—</span></div>
+  <section class="section btn-row">
+    <button type="button" class="btn primary" id="btn-play" onclick="togglePlay()">Pause</button>
+    <button type="button" class="btn" onclick="resetLaunch()">Relaunch</button>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">Record this session</h2>
+    <div class="record-card" style="margin-top:10px">
+      <div class="record-status" id="record-status" aria-live="polite">
+        <span><span class="record-indicator" id="record-indicator"></span> Ready</span>
+        <span id="record-time">00:00</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="record-start">Record</button>
+        <button type="button" class="btn danger" id="record-stop" disabled>Stop</button>
+      </div>
+      <div class="fine-print" id="record-support">Records the 3D canvas and creates a written physics explanation. No microphone or camera.</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">Live readout</h2>
+    <div class="readout" style="margin-top:10px">
+      <div class="readout-line">
+        <span class="readout-key">Ground speed <button type="button" class="info-btn" data-info="ground-speed" aria-label="About ground speed" aria-expanded="false">i</button></span>
+        <span class="readout-value teal" id="ro-ground">—</span>
+      </div>
+      <div class="readout-line">
+        <span class="readout-key">Object speed <button type="button" class="info-btn" data-info="object-speed" aria-label="About object sideways speed" aria-expanded="false">i</button></span>
+        <span class="readout-value coral" id="ro-object">—</span>
+      </div>
       <div class="divider"></div>
-      <div class="line"><span class="k">Drift from launch point</span><span class="v" id="ro-drift">—</span></div>
+      <div class="readout-line">
+        <span class="readout-key">Altitude</span>
+        <span class="readout-value" id="ro-altitude">—</span>
+      </div>
+      <div class="readout-line">
+        <span class="readout-key">Gravity here</span>
+        <span class="readout-value" id="ro-gravity">—</span>
+      </div>
+      <div class="readout-line">
+        <span class="readout-key">Angular drift <button type="button" class="info-btn" data-info="drift" aria-label="About angular drift" aria-expanded="false">i</button></span>
+        <span class="readout-value" id="ro-drift">—</span>
+      </div>
     </div>
     <div class="legend-note">
-      <div><span class="dot" style="background:var(--accent-teal)"></span>Teal marker = launch point, fixed to the rotating surface.</div>
-      <div style="margin-top:4px"><span class="dot" style="background:var(--accent-coral)"></span>Coral marker = the object, moving under inertia alone.</div>
+      <div><span class="dot" style="background:var(--accent-teal)"></span>Teal = launch point on rotating Earth.</div>
+      <div><span class="dot" style="background:var(--accent-coral)"></span>Coral = launched object.</div>
+    </div>
+  </section>
+</aside>
+
+<div id="info-popover" class="info-popover" role="dialog" aria-live="polite" hidden></div>
+
+<dialog id="session-dialog" aria-labelledby="session-dialog-title">
+  <div class="dialog-body">
+    <div class="panel-heading">
+      <div>
+        <h2 id="session-dialog-title">Recorded session explanation</h2>
+        <p class="fine-print">Your video and physics notes stay on this device.</p>
+      </div>
+      <button type="button" class="icon-btn" id="session-close" aria-label="Close session explanation">×</button>
+    </div>
+    <pre class="session-text" id="session-text"></pre>
+    <div class="btn-row" style="margin-top:14px">
+      <button type="button" class="btn" id="download-video" disabled>Download video</button>
+      <button type="button" class="btn primary" id="download-explanation" disabled>Download explanation</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <script type="importmap">
 {

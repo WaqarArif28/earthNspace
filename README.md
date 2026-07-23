@@ -1,62 +1,99 @@
 # Why don't you land somewhere else?
 
-A small interactive 3D model exploring a classic misconception: if you go
-straight up off the Earth, hover, and let the planet rotate underneath
-you, why don't you land somewhere new?
+An interactive 3D physics lesson about a classic misconception: if you travel
+straight upward, wait while Earth rotates, and descend, why do you not get a
+free trip to a different location?
 
-The short answer is inertia — the atmosphere, and anything launched from
-it, already carries the same sideways speed as the ground it left. This
-model lets you toggle between what actually happens (the object keeps its
-sideways speed and drifts with the ground) and the hypothetical you're
-picturing (the object cancels that speed and truly hovers while the earth
-spins away beneath it).
+The key is inherited sideways motion. Before launch, you, the ground, and most
+of the atmosphere rotate together. A vertical launch does not automatically
+cancel that velocity. Leaving the atmosphere also does not switch off gravity.
 
-## Running it
+## Guided explanation
 
-This is a static site — no build step, no dependencies to install. It
-loads Three.js straight from a CDN via an import map.
+Select **Explain it step by step** for six live stages:
+
+1. **Inherited ground speed:** `v = ωR cos(latitude)`
+2. **Inertia:** `pₓ = mvₓ` and nearly zero sideways force means the sideways
+   velocity continues
+3. **Altitude geometry:** `v_sync = ω(R + h) cos(latitude)`
+4. **Gravity beyond the atmosphere:** `g(r) = GM / r²`
+5. **Powered hover:** engines must cancel `v_ground` and provide
+   `F_thrust ≈ mg`
+6. **Landing-speed matching:** `v_relative = |v_ground - v_object|`
+
+Every stage defines its symbols, substitutes the current slider values, solves
+the equation with units, and explains the result in plain language.
+
+The small **i** buttons explain modes, spin rate, latitude, altitude, trails,
+guide lines, ground speed, object speed, and drift.
+
+## Simulation controls
+
+- **Mode:** compare retained sideways speed with an idealized powered hover
+  that cancels it.
+- **Earth's spin rate:** accelerates the teaching calculation and animation.
+  It is not a real-time display.
+- **Launch latitude:** demonstrates why surface speed is greatest near the
+  equator and approaches zero near a pole.
+- **Maximum altitude:** changes the visually scaled ascent and the real-world
+  values shown in the equations.
+- **View:** orbit freely or use top-down and side presets.
+- **Trajectory / radius guides:** compare the object's path and angular
+  position with the rotating launch point.
+
+The scene is intentionally accelerated and visually scaled. The educational
+readouts use SI physics values, but the animation is not a full spacecraft
+trajectory or orbital propagator.
+
+## Recording
+
+Select **Record** to capture:
+
+- a WebM video of the Three.js canvas;
+- mode, parameter, pause, relaunch, view, and lesson-step actions;
+- periodic physics snapshots;
+- a generated text explanation with setup, actions, formula results, maximum
+  drift, and the final conclusion.
+
+After selecting **Stop**, the site offers separate video and text downloads.
+Everything stays in the browser. It does not use a microphone, camera, account,
+upload, or cloud storage.
+
+If `MediaRecorder` or canvas capture is unavailable, the event log and written
+physics explanation still work.
+
+## Run locally
+
+This is a static site with no build step and no installed runtime dependencies.
+Three.js loads from jsDelivr through the import map.
 
 ```bash
-# any static file server works, for example:
-npx serve .
-# or
-python3 -m http.server 8000
+python -m http.server 8765 --bind 127.0.0.1
 ```
 
-Then open the printed local URL in a browser.
+Open <http://127.0.0.1:8765/>.
 
-## Controls
+## Tests
 
-- **Mode** — toggle between "keeps its sideways speed" (what really
-  happens) and "cancels its sideways speed" (the hover scenario).
-- **Earth's spin rate** — speeds up or slows down the rotation for a
-  visible effect (not real-time accurate; Earth's actual rotation is far
-  too slow to watch).
-- **Launch latitude** — moves the launch point toward the poles, where
-  tangential speed drops toward zero.
-- **Max altitude** — how high the object ascends before leveling off.
-- **View** — orbit freely, or snap to a top-down or side view.
-- **Trajectory trail / radius guide lines** — visual aids showing the
-  object's path and its angular position relative to Earth's center.
+Node.js 24's built-in test runner verifies calculations, formatting, lesson
+content, recording helpers, session summaries, and required HTML structure.
+
+```bash
+npm test
+```
 
 ## Files
 
-- `index.html` — markup, styling, and the control panel
-- `main.js` — Three.js scene setup and the rotation/inertia model itself
+- `index.html` — layout, controls, lesson drawer, recording UI, and styles
+- `main.js` — Three.js scene and normalized simulation state
+- `physics.js` — pure equations, validation, and unit formatting
+- `lesson.js` — six lesson stages and information popovers
+- `session.js` — deterministic event logging and explanations
+- `recorder.js` — canvas recording and download coordination
+- `tests/` — dependency-free Node tests
 
-## Publishing to your own git repo
+## Publishing
 
-From this folder:
-
-```bash
-git init
-git add .
-git commit -m "Interactive 3D model: Earth rotation and inertia"
-git branch -M main
-git remote add origin <your-repo-url>
-git push -u origin main
-```
-
-If you want it hosted for free, GitHub Pages works well for a static
-site like this — enable Pages on the repo, pointed at the `main` branch
-root.
+The project is ready for any static host. For GitHub Pages, publish the
+repository root from the default branch. Generated `.webm` recordings and
+session text files are excluded from git.

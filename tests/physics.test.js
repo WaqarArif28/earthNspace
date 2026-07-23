@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   EARTH_RADIUS_M,
   EARTH_OMEGA_RAD_S,
+  advanceObjectAngle,
   angularDriftDeg,
   buildPhysicsSnapshot,
   formatAcceleration,
@@ -75,6 +76,37 @@ test('mode changes retained speed and relative landing speed', () => {
   assert.equal(inertia.landingRelativeSpeedMps, 0);
   assert.equal(hover.objectSpeedMps, 0);
   assert.equal(hover.landingRelativeSpeedMps, hover.groundSpeedMps);
+});
+
+test('retained linear speed produces less angular motion at altitude', () => {
+  const surfaceAdvance = advanceObjectAngle({
+    angleRad: 1,
+    dtSeconds: 1,
+    visualOmegaRadS: 0.2,
+    visualSurfaceRadius: 5,
+    visualObjectRadius: 5,
+    mode: 'inertia',
+  });
+  const highAdvance = advanceObjectAngle({
+    angleRad: 1,
+    dtSeconds: 1,
+    visualOmegaRadS: 0.2,
+    visualSurfaceRadius: 5,
+    visualObjectRadius: 10,
+    mode: 'inertia',
+  });
+  const hoverAdvance = advanceObjectAngle({
+    angleRad: 1,
+    dtSeconds: 1,
+    visualOmegaRadS: 0.2,
+    visualSurfaceRadius: 5,
+    visualObjectRadius: 10,
+    mode: 'hover',
+  });
+
+  assert.equal(surfaceAdvance, 1.2);
+  assert.equal(highAdvance, 1.1);
+  assert.equal(hoverAdvance, 1);
 });
 
 test('formatters include understandable units', () => {

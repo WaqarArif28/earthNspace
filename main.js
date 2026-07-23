@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   EARTH_RADIUS_M,
+  advanceObjectAngle,
   buildPhysicsSnapshot,
   formatAcceleration,
   formatDistance,
@@ -25,7 +26,7 @@ const state = {
   showTrail: true,
   showRadii: true,
   earthAngle: 0,      // current rotation angle of Earth (rad)
-  launchAngle0: 0,     // Earth's angle at the moment of the last launch
+  objectAngle: 0,      // object longitude in the visual inertial frame
   ascentT: 0,          // 0..1 ascent progress
   ascentDuration: 4.5, // seconds
 };
@@ -218,7 +219,7 @@ function positionOnSphere(radius, latRad, lonRad) {
 }
 
 function resetLaunch() {
-  state.launchAngle0 = state.earthAngle;
+  state.objectAngle = state.earthAngle;
   state.ascentT = 0;
   trailCount = 0;
   trailGeo.setDrawRange(0, 0);
@@ -351,15 +352,18 @@ function tick() {
   // world-space angle of the launch point right now
   const launchWorldAngle = state.earthAngle; // local lon 0 + group rotation
 
-  // object's angular position depends on mode
-  let objectAngle;
-  if (state.mode === 'inertia') {
-    objectAngle = state.earthAngle; // tracks the rotation exactly -> stays above launch point
-  } else {
-    objectAngle = state.launchAngle0; // frozen in inertial space -> ground rotates away beneath it
-  }
-
   const altitude = EARTH_RADIUS + state.ascentT * (state.maxAltMult - 1) * EARTH_RADIUS;
+  if (state.playing) {
+    state.objectAngle = advanceObjectAngle({
+      angleRad: state.objectAngle,
+      dtSeconds: dt,
+      visualOmegaRadS: BASE_OMEGA * state.omegaMult,
+      visualSurfaceRadius: EARTH_RADIUS,
+      visualObjectRadius: altitude,
+      mode: state.mode,
+    });
+  }
+  const objectAngle = state.objectAngle;
   const objPos = positionOnSphere(altitude, latRad, objectAngle);
   objectMarker.position.copy(objPos);
   objectGlow.position.copy(objPos);

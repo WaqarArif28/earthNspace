@@ -68,6 +68,33 @@ export function angularDriftDeg(earthAngle, objectAngle) {
   return delta * 180 / Math.PI;
 }
 
+export function advanceObjectAngle({
+  angleRad,
+  dtSeconds,
+  visualOmegaRadS,
+  visualSurfaceRadius,
+  visualObjectRadius,
+  mode,
+}) {
+  const angle = clampFinite(
+    angleRad,
+    -Number.MAX_SAFE_INTEGER,
+    Number.MAX_SAFE_INTEGER,
+    0,
+  );
+  if (mode === 'hover') return angle;
+  const dt = clampFinite(dtSeconds, 0, 1, 0);
+  const omega = clampFinite(visualOmegaRadS, 0, 10, 0);
+  const surfaceRadius = clampFinite(visualSurfaceRadius, 0, 1000, 0);
+  const objectRadius = clampFinite(
+    visualObjectRadius,
+    Number.EPSILON,
+    1000,
+    surfaceRadius || 1,
+  );
+  return angle + omega * (surfaceRadius / objectRadius) * dt;
+}
+
 export function formatSpeed(mps) {
   const safe = clampFinite(mps, 0, Number.MAX_SAFE_INTEGER, 0);
   const metresPerSecond = safe.toLocaleString('en-US', {

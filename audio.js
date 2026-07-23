@@ -1,5 +1,7 @@
 import {
+  ASCENT_MILESTONES,
   cueForAction,
+  getCrossedMilestones,
   mapSnapshotToAudio,
   shouldPlayCue,
 } from './audio-mapping.js';
@@ -16,12 +18,13 @@ export function initAudio({ root = document, target = window } = {}) {
   let muted = false;
   let playing = true;
   let lastCueAt = -Infinity;
+  let previousAscentProgress = 0;
+  let hasProgressBaseline = false;
+  const firedMilestones = new Set();
   const voices = {
     earthCarrier: null,
     earthPulse: null,
     earthGain: null,
-    movementFilter: null,
-    movementGain: null,
     hoverGain: null,
     effects: null,
   };
@@ -31,19 +34,6 @@ export function initAudio({ root = document, target = window } = {}) {
     const safeValue = Number.isFinite(value) ? value : 0;
     param.cancelScheduledValues(context.currentTime);
     param.setTargetAtTime(safeValue, context.currentTime, seconds);
-  }
-
-  function createNoiseBuffer(seconds = 2) {
-    const buffer = context.createBuffer(
-      1,
-      context.sampleRate * seconds,
-      context.sampleRate,
-    );
-    const channel = buffer.getChannelData(0);
-    for (let index = 0; index < channel.length; index += 1) {
-      channel[index] = Math.random() * 2 - 1;
-    }
-    return buffer;
   }
 
   function buildGraph() {
@@ -81,20 +71,6 @@ export function initAudio({ root = document, target = window } = {}) {
       .connect(ambient);
     earthPulse.connect(pulseDepth).connect(pulseGain.gain);
 
-    const movementSource = context.createBufferSource();
-    const movementFilter = context.createBiquadFilter();
-    const movementGain = context.createGain();
-    movementSource.buffer = createNoiseBuffer();
-    movementSource.loop = true;
-    movementFilter.type = 'bandpass';
-    movementFilter.Q.value = 1.3;
-    movementFilter.frequency.value = 280;
-    movementGain.gain.value = 0;
-    movementSource
-      .connect(movementFilter)
-      .connect(movementGain)
-      .connect(ambient);
-
     const hoverOne = context.createOscillator();
     const hoverTwo = context.createOscillator();
     const hoverMix = context.createGain();
@@ -112,7 +88,6 @@ export function initAudio({ root = document, target = window } = {}) {
     for (const source of [
       earthCarrier,
       earthPulse,
-      movementSource,
       hoverOne,
       hoverTwo,
     ]) {
@@ -123,11 +98,37 @@ export function initAudio({ root = document, target = window } = {}) {
       earthCarrier,
       earthPulse,
       earthGain,
-      movementFilter,
-      movementGain,
       hoverGain,
       effects,
     });
+  }
+
+  function playAscentHorn(milestone) {
+    const index = Math.max(0, ASCENT_MILESTONES.indexOf(milestone));
+    const frequency = [73.42, 82.41, 98, 110][index];
+    const oscillator = context.createOscillator();
+    const overtone = context.createOscillator();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    const startsAt = context.currentTime;
+    const endsAt = startsAt + 0.85;
+    oscillator.type = 'sawtooth';
+    overtone.type = 'triangle';
+    oscillator.frequency.value = frequency;
+    overtone.frequency.value = frequency * 1.5;
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    filter.Q.value = 2.2;
+    gain.gain.setValueAtTime(0.0001, startsAt);
+    gain.gain.exponentialRampToValueAtTime(0.018, startsAt + 0.16);
+    gain.gain.exponentialRampToValueAtTime(0.0001, endsAt);
+    oscillator.connect(filter);
+    overtone.connect(filter);
+    filter.connect(gain).connect(voices.effects);
+    oscillator.start(startsAt);
+    overtone.start(startsAt);
+    oscillator.stop(endsAt + 0.02);
+    overtone.stop(endsAt + 0.02);
   }
 
   function playTone(frequency, delay, duration, level = 0.025) {
@@ -222,17 +223,43 @@ export function initAudio({ root = document, target = window } = {}) {
   target.addEventListener('simulation:update', event => {
     if (!enabled) return;
     const values = mapSnapshotToAudio(event.detail, playing);
+    const progress = Math.min(
+      1,
+      Math.max(0, Number(event.detail?.ascentProgress) || 0),
+    );
     smooth(voices.earthPulse.frequency, values.earthPulseHz);
     smooth(voices.earthCarrier.frequency, values.earthToneHz);
     smooth(voices.earthGain.gain, values.earthGain);
-    smooth(voices.movementGain.gain, values.movementGain);
-    smooth(voices.movementFilter.frequency, values.movementFilterHz);
     smooth(voices.hoverGain.gain, values.hoverGain);
+
+    if (!hasProgressBaseline) {
+      previousAscentProgress = progress;
+      hasProgressBaseline = true;
+      return;
+    }
+    if (progress < previousAscentProgress) {
+      firedMilestones.clear();
+      previousAscentProgress = 0;
+    }
+    for (const milestone of getCrossedMilestones(
+      previousAscentProgress,
+      progress,
+      firedMilestones,
+    )) {
+      firedMilestones.add(milestone);
+      playAscentHorn(milestone);
+    }
+    previousAscentProgress = progress;
   });
 
   target.addEventListener('simulation:action', event => {
     const detail = event.detail ?? {};
     if (detail.type === 'play') playing = Boolean(detail.value);
+    if (detail.type === 'relaunch' || detail.type === 'defaults') {
+      firedMilestones.clear();
+      previousAscentProgress = 0;
+      hasProgressBaseline = true;
+    }
     if (!enabled) return;
     const cue = cueForAction(detail.type, detail.value);
     const now = target.performance?.now?.() ?? Date.now();

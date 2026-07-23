@@ -53,9 +53,11 @@ test('snapshot exposes live equation operands and safe values', () => {
     spinMultiplier: 1,
     earthAngleRad: 1,
     objectAngleRad: 0.8,
+    ascentProgress: 0.4,
     mode: 'inertia',
   });
   assert.equal(result.mode, 'inertia');
+  assert.equal(result.ascentProgress, 0.4);
   assert.ok(Number.isFinite(result.groundSpeedMps));
   assert.ok(Number.isFinite(result.syncSpeedMps));
   assert.ok(Number.isFinite(result.gravityMps2));

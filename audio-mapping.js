@@ -11,19 +11,33 @@ function normalize(value, min, max) {
 
 export function mapSnapshotToAudio(snapshot = {}, playing = true) {
   const spin = normalize(snapshot.spinMultiplier, 0.1, 4);
-  const speed = normalize(snapshot.objectSpeedMps, 0, 2000);
-  const altitude = normalize(snapshot.altitudeM, 0, 31_890_685);
   const active = Boolean(playing);
 
   return {
     earthPulseHz: 0.45 + spin * 1.65,
     earthToneHz: 45 + spin * 37,
     earthGain: active ? 0.018 + spin * 0.027 : 0,
-    movementGain: active ? speed * 0.055 : 0,
-    movementFilterHz: 280 + altitude * 1170,
     hoverGain:
       active && snapshot.mode === 'hover' ? 0.026 : 0,
   };
+}
+
+export const ASCENT_MILESTONES = [0.15, 0.35, 0.6, 0.85];
+
+export function getCrossedMilestones(
+  previous,
+  current,
+  fired = new Set(),
+  milestones = ASCENT_MILESTONES,
+) {
+  const from = clamp(previous, 0, 1, 0);
+  const to = clamp(current, 0, 1, 0);
+  return milestones.filter(
+    milestone =>
+      milestone > from &&
+      milestone <= to &&
+      !fired.has(milestone),
+  );
 }
 
 export function shouldPlayCue(lastPlayedAt, now, minimumGapMs) {

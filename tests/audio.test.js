@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cueForAction,
+  getCrossedMilestones,
   mapSnapshotToAudio,
   shouldPlayCue,
 } from '../audio-mapping.js';
@@ -17,11 +18,6 @@ test('sonification parameters stay in safe audible ranges', () => {
   assert.ok(result.earthPulseHz >= 0.45 && result.earthPulseHz <= 2.1);
   assert.ok(result.earthToneHz >= 45 && result.earthToneHz <= 82);
   assert.ok(result.earthGain >= 0 && result.earthGain <= 0.045);
-  assert.ok(result.movementGain >= 0 && result.movementGain <= 0.055);
-  assert.ok(
-    result.movementFilterHz >= 280 &&
-    result.movementFilterHz <= 1450,
-  );
   assert.ok(result.hoverGain >= 0 && result.hoverGain <= 0.026);
 });
 
@@ -34,10 +30,29 @@ test('paused simulation fades motion voices but keeps valid frequencies', () => 
   }, false);
 
   assert.equal(result.earthGain, 0);
-  assert.equal(result.movementGain, 0);
   assert.equal(result.hoverGain, 0);
   assert.ok(Number.isFinite(result.earthToneHz));
-  assert.ok(Number.isFinite(result.movementFilterHz));
+});
+
+test('audio mapping has no continuous movement-noise parameters', () => {
+  const result = mapSnapshotToAudio({
+    spinMultiplier: 1,
+    mode: 'inertia',
+  }, true);
+
+  assert.equal('movementGain' in result, false);
+  assert.equal('movementFilterHz' in result, false);
+});
+
+test('ascent milestones fire only when crossed and not previously fired', () => {
+  assert.deepEqual(
+    getCrossedMilestones(0.1, 0.4, new Set([0.15])),
+    [0.35],
+  );
+  assert.deepEqual(
+    getCrossedMilestones(0.4, 0.9, new Set()),
+    [0.6, 0.85],
+  );
 });
 
 test('hover texture is absent in the physical inertia mode', () => {

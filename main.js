@@ -400,6 +400,7 @@ function tick() {
   const physics = buildPhysicsSnapshot({
     latitudeDeg: state.latDeg,
     altitudeM,
+    ascentProgress: state.ascentT,
     spinMultiplier: state.omegaMult,
     earthAngleRad: launchWorldAngle,
     objectAngleRad: objectAngle,

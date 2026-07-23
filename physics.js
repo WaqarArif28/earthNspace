@@ -145,6 +145,7 @@ export function buildPhysicsSnapshot(input = {}) {
 
   return {
     mode,
+    ascentProgress: clampFinite(input.ascentProgress, 0, 1, 0),
     latitudeDeg,
     altitudeM,
     radiusM,

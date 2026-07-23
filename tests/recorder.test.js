@@ -5,6 +5,7 @@ import {
   chooseRecordingMimeType,
   createMediaRecorder,
   formatElapsed,
+  mergeRecordingStreams,
 } from '../recorder.js';
 
 test('elapsed recording time is formatted as minutes and seconds', () => {
@@ -55,4 +56,40 @@ test('recorder falls back to browser defaults when a claimed codec is rejected',
     'video/webm',
     'browser-default',
   ]);
+});
+
+test('recording stream combines video with a cloned simulation-audio track', () => {
+  const cloned = { kind: 'audio', id: 'audio-clone' };
+  const audioTrack = { kind: 'audio', clone: () => cloned };
+  const videoTrack = { kind: 'video', id: 'canvas' };
+  class FakeMediaStream {
+    constructor(tracks) {
+      this.tracks = tracks;
+    }
+  }
+
+  const merged = mergeRecordingStreams(
+    { getVideoTracks: () => [videoTrack] },
+    { getAudioTracks: () => [audioTrack] },
+    FakeMediaStream,
+  );
+
+  assert.deepEqual(merged.tracks, [videoTrack, cloned]);
+});
+
+test('recording stream remains video-only when audio is unavailable', () => {
+  const videoTrack = { kind: 'video', id: 'canvas' };
+  class FakeMediaStream {
+    constructor(tracks) {
+      this.tracks = tracks;
+    }
+  }
+
+  const merged = mergeRecordingStreams(
+    { getVideoTracks: () => [videoTrack] },
+    null,
+    FakeMediaStream,
+  );
+
+  assert.deepEqual(merged.tracks, [videoTrack]);
 });

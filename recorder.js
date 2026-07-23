@@ -63,6 +63,19 @@ export function createMediaRecorder(stream, MediaRecorderClass) {
   }
 }
 
+export function mergeRecordingStreams(
+  videoStream,
+  audioStream,
+  MediaStreamClass = globalThis.MediaStream,
+) {
+  const videoTracks = videoStream?.getVideoTracks?.() ?? [];
+  const audioTracks = (audioStream?.getAudioTracks?.() ?? [])
+    .map(track =>
+      typeof track.clone === 'function' ? track.clone() : track
+    );
+  return new MediaStreamClass([...videoTracks, ...audioTracks]);
+}
+
 function downloadObjectUrl(documentRef, href, filename) {
   const anchor = documentRef.createElement('a');
   anchor.href = href;
@@ -74,6 +87,7 @@ function downloadObjectUrl(documentRef, href, filename) {
 
 export function initRecorder({
   canvas,
+  getAudioStream = () => null,
   root = document,
   target = window,
 } = {}) {
@@ -111,6 +125,12 @@ export function initRecorder({
   function setStatus(label, active = false) {
     statusLabel.textContent = label;
     indicator.classList.toggle('active', active);
+  }
+
+  function emitRecorderAction(value) {
+    target.dispatchEvent(new CustomEvent('simulation:action', {
+      detail: { type: 'record', value, at: Date.now() },
+    }));
   }
 
   function startTimer() {
@@ -183,11 +203,17 @@ export function initRecorder({
     stopButton.disabled = false;
     setStatus(videoSupported ? 'Recording video + physics' : 'Recording physics', true);
     startTimer();
+    emitRecorderAction('start');
 
     if (!videoSupported) return;
 
     try {
-      captureStream = canvas.captureStream(30);
+      const canvasStream = canvas.captureStream(30);
+      captureStream = mergeRecordingStreams(
+        canvasStream,
+        getAudioStream(),
+        target.MediaStream,
+      );
       mediaRecorder = createMediaRecorder(captureStream, MediaRecorderClass);
       mediaRecorder.addEventListener('dataavailable', event => {
         if (event.data?.size > 0) chunks.push(event.data);
@@ -216,6 +242,7 @@ export function initRecorder({
     setStatus('Preparing downloads');
     stopButton.disabled = true;
     stopTimer();
+    emitRecorderAction('stop');
     if (mediaRecorder?.state === 'recording') {
       mediaRecorder.stop();
     } else {

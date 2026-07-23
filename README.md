@@ -40,6 +40,9 @@ guide lines, ground speed, object speed, and drift.
 - **View:** orbit freely or use top-down and side presets.
 - **Trajectory / radius guides:** compare the object's path and angular
   position with the rotating launch point.
+- **Real Earth defaults:** restores physical inertia mode, the real `1.0×`
+  equation spin rate, play, and relaunch. It preserves latitude and altitude
+  because they are scenario choices rather than universal constants.
 
 The scene is intentionally accelerated and visually scaled. The educational
 readouts use SI physics values, but the animation is not a full spacecraft
@@ -47,11 +50,12 @@ trajectory or orbital propagator.
 
 ## Scientific sound
 
-Select **Enable sound** to hear procedural sonification driven by Earth spin,
-object speed, altitude, mode, and interface actions. The tones make silent data
-audible; they do not represent sound traveling through space. The sound is
-generated locally, uses no microphone, and is included in session video when
-enabled.
+Select **Enable sound** to hear procedural sonification. A quiet mechanical
+pulse follows Earth spin, while four sparse ancient-cosmic horn tones mark
+ascent milestones. There is no continuous object-movement hiss. Existing
+control cues remain distinct. The tones make silent data audible; they do not
+represent sound traveling through space. Sound is generated locally, uses no
+microphone, and is included in session video when enabled.
 
 ## Recording
 

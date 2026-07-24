@@ -33,6 +33,7 @@ import { initRecorder } from './recorder.js';
 // ---------- constants ----------
 const EARTH_RADIUS = 5;
 const BASE_OMEGA = 0.22; // rad/s, artistic (not real-time) angular speed at slider = 1
+const SIMULATION_TIME_SCALE = 20;
 const TRAIL_MAX = 600;
 
 // ---------- state ----------
@@ -574,6 +575,8 @@ function finalizeTouchdown(baseSnapshot) {
     latitudeDeg: state.latDeg,
     launchLongitudeDeg: state.launchLongitudeDeg,
     landingLongitudeDeg: landing.longitudeDeg,
+    earthAngleRad: state.physicsEarthAngle,
+    objectAngleRad: state.physicsObjectAngle,
     surfaceDistanceM: haversineDistanceM(launch, landing),
     landingDirection: landingDirection(
       state.launchLongitudeDeg,
@@ -639,16 +642,20 @@ function tick() {
     state.earthAngle += BASE_OMEGA * state.omegaMult * dt;
     if (['flying', 'landing'].includes(state.flight.phase)) {
       state.physicsEarthAngle +=
-        EARTH_OMEGA_RAD_S * state.omegaMult * dt;
+        EARTH_OMEGA_RAD_S * state.omegaMult * dt * SIMULATION_TIME_SCALE;
       state.flight = stepFlight(state.flight, {
-        dtSeconds: dt,
+        dtSeconds: dt * SIMULATION_TIME_SCALE,
         throttle: state.throttle,
       });
       if (state.mode === 'inertia') {
         const radiusRatio =
           EARTH_RADIUS_M / Math.max(EARTH_RADIUS_M, state.flight.radiusM);
         state.physicsObjectAngle +=
-          EARTH_OMEGA_RAD_S * state.omegaMult * radiusRatio * dt;
+          EARTH_OMEGA_RAD_S *
+          state.omegaMult *
+          radiusRatio *
+          dt *
+          SIMULATION_TIME_SCALE;
         state.objectAngle +=
           BASE_OMEGA * state.omegaMult * radiusRatio * dt;
       }

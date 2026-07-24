@@ -72,6 +72,75 @@ test('summary records when Real Earth defaults are restored', () => {
   );
 });
 
+test('summary records powered flight, landing coordinates, and consequences', () => {
+  const session = createSession(1000);
+  appendSessionEvent(session, {
+    at: 1000,
+    type: 'snapshot',
+    data: {
+      phase: 'ready',
+      mode: 'hover',
+      latitudeDeg: 51.48,
+      launchLongitudeDeg: 0,
+      altitudeM: 0,
+      peakAltitudeM: 0,
+      flightTimeSeconds: 0,
+      throttle: 0.4,
+      groundSpeedMps: 289,
+      objectSpeedMps: 0,
+      landingRelativeSpeedMps: 289,
+      gravityMps2: 9.8,
+      driftDeg: 0,
+    },
+  });
+  appendSessionEvent(session, {
+    at: 1200,
+    type: 'ignite',
+    value: { launchSpeedMps: 2000, throttle: 0.4 },
+  });
+  appendSessionEvent(session, {
+    at: 2200,
+    type: 'land',
+    value: true,
+  });
+  appendSessionEvent(session, {
+    at: 5000,
+    type: 'touchdown',
+    value: {
+      phase: 'landed',
+      mode: 'hover',
+      latitudeDeg: 51.48,
+      launchLongitudeDeg: 0,
+      landingLongitudeDeg: -12.5,
+      nearestCity: {
+        name: 'London',
+        country: 'United Kingdom',
+        distanceM: 900_000,
+      },
+      surfaceDistanceM: 870_000,
+      landingDirection: 'west',
+      peakAltitudeM: 120_000,
+      flightTimeSeconds: 95,
+      touchdownVerticalSpeedMps: 4,
+      landingRelativeSpeedMps: 289,
+      combinedContactSpeedMps: 289.03,
+      contactClassification: 'catastrophic',
+      gravityMps2: 9.8,
+      driftDeg: 12.5,
+      groundSpeedMps: 289,
+      objectSpeedMps: 0,
+    },
+  });
+
+  const text = summarizeSession(session);
+  assert.match(text, /Initial upward speed: 2,000 m\/s/);
+  assert.match(text, /Landing longitude: -12.50°/);
+  assert.match(text, /London, United Kingdom/);
+  assert.match(text, /v_contact = √/);
+  assert.match(text, /CATASTROPHIC/);
+  assert.match(text, /sideways speed/i);
+});
+
 test('text download uses an attached link and revokes the URL after the click', () => {
   const actions = [];
   const anchor = {

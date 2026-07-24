@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSON_STAGES, getLessonView } from '../lesson.js';
+import {
+  INFO_CONTENT,
+  LESSON_STAGES,
+  getLessonView,
+} from '../lesson.js';
 
 const snapshot = {
   mode: 'inertia',
@@ -15,6 +19,14 @@ const snapshot = {
   landingRelativeSpeedMps: 0,
   gravityMps2: 9.5,
   driftDeg: 0,
+  phase: 'flying',
+  throttle: 0.4,
+  hoverThrottle: 0.327,
+  verticalSpeedMps: 500,
+  verticalAccelerationMps2: 2.2,
+  touchdownVerticalSpeedMps: 0,
+  combinedContactSpeedMps: 0,
+  contactClassification: 'controlled',
 };
 
 test('lesson contains the approved six-stage teaching sequence', () => {
@@ -47,4 +59,38 @@ test('landing stage distinguishes inertial and powered-hover outcomes', () => {
   });
   assert.match(inertia.meaning, /near the launch region/i);
   assert.match(hover.meaning, /match the destination ground speed/i);
+});
+
+test('powered flight information explains thrust, coordinates, and limitations', () => {
+  for (const key of [
+    'longitude',
+    'launch-speed',
+    'throttle',
+    'hover-throttle',
+    'vertical-speed',
+    'contact-speed',
+    'landing-result',
+  ]) {
+    assert.ok(INFO_CONTENT[key], `missing information for ${key}`);
+  }
+  assert.match(INFO_CONTENT.throttle.body, /GM\s*\/\s*r²/i);
+  assert.match(
+    INFO_CONTENT['landing-result'].body,
+    /atmosphere.*wind.*fuel/i,
+  );
+});
+
+test('landed lesson solves combined vertical and sideways contact speed', () => {
+  const view = getLessonView(5, {
+    ...snapshot,
+    phase: 'landed',
+    mode: 'hover',
+    touchdownVerticalSpeedMps: 4,
+    landingRelativeSpeedMps: 381,
+    combinedContactSpeedMps: 381.02,
+    contactClassification: 'catastrophic',
+  });
+  assert.match(view.formula, /√/);
+  assert.match(view.substitution, /4.*381/);
+  assert.match(view.result, /catastrophic/i);
 });

@@ -102,5 +102,8 @@ test('production build includes both audio modules', () => {
 test('Real Earth defaults control explains its scientific scope', () => {
   assert.match(html, /id="btn-real-defaults"/);
   assert.match(html, /data-info="real-defaults"/);
-  assert.match(lessonSource, /latitude and altitude remain unchanged/i);
+  assert.match(
+    lessonSource,
+    /Latitude, longitude, launch speed, and throttle remain selected/i,
+  );
 });

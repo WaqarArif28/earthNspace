@@ -8,16 +8,27 @@ import {
 } from './physics.js';
 
 const FALLBACK_SNAPSHOT = {
+  phase: 'ready',
   mode: 'inertia',
   latitudeDeg: 35,
+  launchLongitudeDeg: 0,
   altitudeM: 0,
+  peakAltitudeM: 0,
   radiusM: EARTH_RADIUS_M,
+  flightTimeSeconds: 0,
+  verticalSpeedMps: 0,
+  verticalAccelerationMps2: 0,
+  touchdownVerticalSpeedMps: 0,
+  throttle: 0.4,
+  hoverThrottle: 0.327,
   spinMultiplier: 1,
   omegaRadS: 7.2921159e-5,
   groundSpeedMps: 381,
   syncSpeedMps: 381,
   objectSpeedMps: 381,
   landingRelativeSpeedMps: 0,
+  combinedContactSpeedMps: 0,
+  contactClassification: 'controlled',
   gravityMps2: 9.8,
   driftDeg: 0,
 };
@@ -112,40 +123,40 @@ export const LESSON_STAGES = [
   },
   {
     key: 'hover',
-    title: 'True hovering is powered flight',
+    title: 'Throttle decides whether you rise or fall',
     claim:
-      'To let Earth rotate underneath, engines must first cancel the inherited sideways speed and then continuously oppose gravity.',
-    formula: 'Δv_cancel = v_ground,  F_thrust ≈ mg',
+      'Engine thrust acts upward while gravity acts downward. Hovering requires the two accelerations to balance.',
+    formula: 'aᵣ = q a_engine − GM/r²',
     symbols: [
-      ['Δv_cancel', 'sideways speed the engines must remove'],
-      ['v_ground', 'inherited launch speed'],
-      ['F_thrust', 'continuous upward engine force'],
-      ['mg', 'the object’s local weight'],
+      ['aᵣ', 'net vertical acceleration'],
+      ['q', 'throttle from zero to one'],
+      ['a_engine', 'maximum engine acceleration'],
+      ['GM/r²', 'gravity at the current radius'],
     ],
     substitution: snapshot =>
-      `Δv_cancel = ${formatSpeed(snapshot.groundSpeedMps)}; thrust per kilogram ≈ ${formatAcceleration(snapshot.gravityMps2)}`,
+      `aᵣ = ${fixed(snapshot.throttle, 2)} × 30 m/s² − ${formatAcceleration(snapshot.gravityMps2)}`,
     result: snapshot =>
-      `Sideways braking required: ${formatSpeed(snapshot.groundSpeedMps)}`,
+      `Net vertical acceleration = ${fixed(snapshot.verticalAccelerationMps2, 2)} m/s²; hover throttle ≈ ${fixed(snapshot.hoverThrottle * 100, 1)}%`,
     meaning: snapshot =>
       snapshot.mode === 'hover'
-        ? 'This mode shows that powered, idealized scenario. It is not free hovering caused by reaching space.'
-        : 'The real inertia mode applies no giant sideways braking burn, so Earth cannot simply spin away underneath.',
+        ? 'The canceled-speed mode also requires deliberate sideways braking. Reaching space does not cancel either gravity or inherited motion.'
+        : 'Inertia mode leaves sideways speed untouched while throttle changes only the radial motion.',
   },
   {
     key: 'landing',
     title: 'A safe landing requires speed matching',
     claim:
       'Arriving above another location is not enough. The object must match that moving ground before descending.',
-    formula: 'v_relative = |v_ground − v_object|',
+    formula: 'v_contact = √(v_vertical² + v_sideways,relative²)',
     symbols: [
-      ['v_relative', 'sideways speed at contact'],
-      ['v_ground', 'destination ground speed'],
-      ['v_object', 'object sideways speed'],
+      ['v_contact', 'combined contact speed'],
+      ['v_vertical', 'vertical speed at touchdown'],
+      ['v_sideways,relative', 'sideways speed relative to the ground'],
     ],
     substitution: snapshot =>
-      `v_relative = |${fixed(snapshot.groundSpeedMps, 1)} − ${fixed(snapshot.objectSpeedMps, 1)}| m/s`,
+      `v_contact = √(${fixed(snapshot.touchdownVerticalSpeedMps, 1)}² + ${fixed(snapshot.landingRelativeSpeedMps, 1)}²) m/s`,
     result: snapshot =>
-      `Relative landing speed = ${formatSpeed(snapshot.landingRelativeSpeedMps)}`,
+      `Combined contact speed = ${formatSpeed(snapshot.combinedContactSpeedMps)} — ${(snapshot.contactClassification ?? 'dangerous').toUpperCase()}`,
     meaning: snapshot =>
       snapshot.mode === 'hover'
         ? `Earth can rotate underneath only after powered braking. Before descent, engines must match the destination ground speed; otherwise contact occurs sideways at about ${formatSpeed(snapshot.landingRelativeSpeedMps)}.`
@@ -169,10 +180,40 @@ export const INFO_CONTENT = {
     body:
       'The equator traces the largest circle each day, so it moves fastest. Toward a pole, the circle shrinks and sideways speed approaches zero.',
   },
-  altitude: {
-    title: 'Scaled maximum altitude',
+  longitude: {
+    title: 'Launch longitude',
     body:
-      'The scene exaggerates distance. In the equations, altitude changes distance from Earth’s center and the strength of gravity.',
+      'Longitude identifies the launch meridian. Touchdown longitude compares the object’s inertial angle with Earth’s rotation and wraps between 180°W and 180°E.',
+  },
+  'launch-speed': {
+    title: 'Initial upward speed',
+    body:
+      'This is the radial speed at ignition. It helps determine peak altitude, but throttle and gravity continue changing the vertical speed afterward.',
+  },
+  throttle: {
+    title: 'Live engine throttle',
+    body:
+      'Throttle controls upward engine acceleration while gravity always acts: aᵣ = q a_engine − GM / r². At zero throttle the engine is off.',
+  },
+  'hover-throttle': {
+    title: 'Hover throttle',
+    body:
+      'Hover throttle is q_hover = (GM / r²) / a_engine. It falls slightly with altitude because gravity becomes weaker.',
+  },
+  'vertical-speed': {
+    title: 'Vertical speed',
+    body:
+      'Positive vertical speed means rising; negative means descending. Land now uses bounded radial thrust to target a gentle descent without changing sideways speed.',
+  },
+  'contact-speed': {
+    title: 'Combined contact speed',
+    body:
+      'The result combines perpendicular vertical and sideways-relative components: v_contact = √(v_vertical² + v_sideways,relative²).',
+  },
+  'landing-result': {
+    title: 'What this result predicts',
+    body:
+      'Coordinates and speeds come from this no-atmosphere radial model. Real atmosphere, wind, terrain, fuel use, changing mass, and orbital steering are not included.',
   },
   trajectory: {
     title: 'Trajectory trail',
@@ -207,7 +248,7 @@ export const INFO_CONTENT = {
   'real-defaults': {
     title: 'Real Earth defaults',
     body:
-      'Restores inertia mode, Earth’s real 1.0× rotation rate in the equations, play, and relaunch. Latitude and altitude remain unchanged because they are scenario choices, not universal constants.',
+      'Restores inertia mode, Earth’s real 1.0× rotation rate in the equations, play, and relaunch. Latitude, longitude, launch speed, and throttle remain selected as experiment choices.',
   },
 };
 

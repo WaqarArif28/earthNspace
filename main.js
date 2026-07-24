@@ -269,6 +269,8 @@ function resetLaunch() {
   state.objectTangentialSpeedMps = 0;
   state.flight = createFlightState();
   state.touchdown = null;
+  lastThrottleEventPercent = null;
+  lastThrottleEventAt = -Infinity;
   trailCount = 0;
   trailGeo.setDrawRange(0, 0);
   landingMarker.visible = false;
@@ -282,6 +284,9 @@ function emitAction(type, value) {
     detail: { type, value, at: Date.now() },
   }));
 }
+
+let lastThrottleEventPercent = null;
+let lastThrottleEventAt = -Infinity;
 
 window.onOmega = (v) => {
   if (state.flight.phase !== 'ready') return;
@@ -332,9 +337,19 @@ window.setLaunchSpeedPreset = (speedMps) => {
 };
 window.onThrottle = (v) => {
   state.throttle = Math.min(1, Math.max(0, (Number(v) || 0) / 100));
+  const percent = Math.round(state.throttle * 100);
   document.getElementById('val-throttle').textContent =
-    `${Math.round(state.throttle * 100)}%`;
-  emitAction('throttle', Math.round(state.throttle * 100));
+    `${percent}%`;
+  const now = performance.now();
+  if (
+    lastThrottleEventPercent === null ||
+    Math.abs(percent - lastThrottleEventPercent) >= 5 ||
+    now - lastThrottleEventAt >= 500
+  ) {
+    lastThrottleEventPercent = percent;
+    lastThrottleEventAt = now;
+    emitAction('throttle', percent);
+  }
 };
 window.setMode = (m) => {
   if (state.flight.phase !== 'ready') return;

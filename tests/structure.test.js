@@ -53,9 +53,27 @@ test('mode and view choices use semantic buttons', () => {
   }
 });
 
+test('powered flight controls and landing result are accessible', () => {
+  for (const id of [
+    'sl-longitude',
+    'sl-launch-speed',
+    'sl-throttle',
+    'btn-ignite',
+    'btn-land',
+    'flight-status',
+    'landing-result',
+  ]) {
+    assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(html, /aria-live="polite"/);
+  assert.match(html, /data-info="launch-speed"/);
+  assert.match(html, /data-info="throttle"/);
+  assert.match(html, /data-info="landing-result"/);
+});
+
 test('all physics and audio terms have accessible information buttons', () => {
   const matches = html.match(/class="info-btn"/g) ?? [];
-  assert.equal(matches.length, 11);
+  assert.equal(matches.length, 17);
   assert.doesNotMatch(html, /class="info-btn"[^>]*aria-label=""/);
 });
 

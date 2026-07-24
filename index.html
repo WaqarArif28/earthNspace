@@ -324,6 +324,61 @@
     gap: 8px;
   }
   .defaults-row .info-btn { flex: 0 0 auto; }
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .preset-row .btn { padding: 7px 4px; font-size: 10.5px; }
+  .throttle-wrap { position: relative; }
+  .hover-marker {
+    position: absolute;
+    top: 5px;
+    left: 33%;
+    width: 2px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--accent-coral);
+    pointer-events: none;
+  }
+  .flight-card, .landing-result {
+    padding: 11px;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .flight-card {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 122, 92, 0.08),
+      rgba(255, 255, 255, 0.025)
+    );
+  }
+  .flight-status {
+    margin-bottom: 9px;
+    color: var(--accent-teal);
+    font: 600 11px/1.4 'JetBrains Mono', monospace;
+  }
+  .landing-result {
+    border-color: rgba(255, 122, 92, 0.38);
+    background: linear-gradient(
+      145deg,
+      rgba(255, 122, 92, 0.12),
+      rgba(61, 218, 208, 0.05)
+    );
+  }
+  .landing-result h3 {
+    margin: 0;
+    font: 700 16px/1.25 'Space Grotesk', sans-serif;
+  }
+  .landing-result .readout { margin-top: 10px; }
+  .result-consequence {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
 
   .lesson-step {
     color: var(--accent-teal);
@@ -537,12 +592,42 @@
 
     <div class="row" style="margin-top:12px">
       <span class="label-with-info">
-        <label for="sl-alt">Maximum altitude</label>
-        <button type="button" class="info-btn" data-info="altitude" aria-label="About maximum altitude" aria-expanded="false">i</button>
+        <label for="sl-longitude">Launch longitude</label>
+        <button type="button" class="info-btn" data-info="longitude" aria-label="About launch longitude" aria-expanded="false">i</button>
       </span>
-      <span class="val" id="val-alt">3.0×R</span>
+      <span class="val" id="val-longitude">0°</span>
     </div>
-    <input type="range" id="sl-alt" min="1.2" max="6" step="0.1" value="3" oninput="onAlt(this.value)">
+    <input type="range" id="sl-longitude" min="-180" max="180" step="1" value="0" oninput="onLongitude(this.value)">
+
+    <div class="row" style="margin-top:12px">
+      <span class="label-with-info">
+        <label for="sl-launch-speed">Initial upward speed</label>
+        <button type="button" class="info-btn" data-info="launch-speed" aria-label="About initial launch speed" aria-expanded="false">i</button>
+      </span>
+      <span class="val" id="val-launch-speed">500 m/s</span>
+    </div>
+    <input type="range" id="sl-launch-speed" min="0" max="7000" step="50" value="500" oninput="onLaunchSpeed(this.value)">
+    <div class="preset-row" aria-label="Launch speed presets">
+      <button type="button" class="btn" id="preset-speed-low" onclick="setLaunchSpeedPreset(500)">Low 500</button>
+      <button type="button" class="btn" id="preset-speed-high" onclick="setLaunchSpeedPreset(2000)">High 2,000</button>
+      <button type="button" class="btn" id="preset-speed-space" onclick="setLaunchSpeedPreset(5000)">Space 5,000</button>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <span class="label-with-info">
+        <label for="sl-throttle">Live throttle</label>
+        <button type="button" class="info-btn" data-info="throttle" aria-label="About engine throttle" aria-expanded="false">i</button>
+      </span>
+      <span class="val" id="val-throttle">40%</span>
+    </div>
+    <div class="throttle-wrap">
+      <input type="range" id="sl-throttle" min="0" max="100" step="1" value="40" oninput="onThrottle(this.value)">
+      <span class="hover-marker" id="hover-throttle-marker" aria-hidden="true"></span>
+    </div>
+    <div class="fine-print">
+      Hover here: <span id="hover-throttle-value">33%</span>
+      <button type="button" class="info-btn" data-info="hover-throttle" aria-label="About hover throttle" aria-expanded="false">i</button>
+    </div>
   </section>
 
   <section class="section">
@@ -567,9 +652,16 @@
     </div>
   </section>
 
-  <section class="section btn-row">
-    <button type="button" class="btn primary" id="btn-play" onclick="togglePlay()">Pause</button>
-    <button type="button" class="btn" onclick="resetLaunch()">Relaunch</button>
+  <section class="section flight-card">
+    <div class="flight-status" id="flight-status" aria-live="polite">Ready for ignition</div>
+    <div class="btn-row">
+      <button type="button" class="btn primary" id="btn-ignite" onclick="ignite()">Ignite</button>
+      <button type="button" class="btn danger" id="btn-land" onclick="landNow()" disabled>Land now</button>
+    </div>
+    <div class="btn-row" style="margin-top:7px">
+      <button type="button" class="btn" id="btn-play" onclick="togglePlay()">Pause</button>
+      <button type="button" class="btn" id="btn-relaunch" onclick="resetLaunch()">Relaunch</button>
+    </div>
   </section>
 
   <section class="section defaults-row">
@@ -625,6 +717,22 @@
         <span class="readout-value" id="ro-altitude">—</span>
       </div>
       <div class="readout-line">
+        <span class="readout-key">Vertical speed <button type="button" class="info-btn" data-info="vertical-speed" aria-label="About vertical speed" aria-expanded="false">i</button></span>
+        <span class="readout-value" id="ro-vertical-speed">—</span>
+      </div>
+      <div class="readout-line">
+        <span class="readout-key">Vertical acceleration</span>
+        <span class="readout-value" id="ro-vertical-acceleration">—</span>
+      </div>
+      <div class="readout-line">
+        <span class="readout-key">Flight time</span>
+        <span class="readout-value" id="ro-flight-time">0.0 s</span>
+      </div>
+      <div class="readout-line">
+        <span class="readout-key">Peak altitude</span>
+        <span class="readout-value" id="ro-peak-altitude">0 m</span>
+      </div>
+      <div class="readout-line">
         <span class="readout-key">Gravity here</span>
         <span class="readout-value" id="ro-gravity">—</span>
       </div>
@@ -637,6 +745,26 @@
       <div><span class="dot" style="background:var(--accent-teal)"></span>Teal = launch point on rotating Earth.</div>
       <div><span class="dot" style="background:var(--accent-coral)"></span>Coral = launched object.</div>
     </div>
+  </section>
+
+  <section class="section landing-result" id="landing-result" aria-live="polite" hidden>
+    <div class="row">
+      <h3>Touchdown result</h3>
+      <button type="button" class="info-btn" data-info="landing-result" aria-label="About the touchdown result" aria-expanded="false">i</button>
+    </div>
+    <div class="readout">
+      <div class="readout-line"><span class="readout-key">Launch</span><span class="readout-value" id="result-launch">—</span></div>
+      <div class="readout-line"><span class="readout-key">Landing</span><span class="readout-value" id="result-landing">—</span></div>
+      <div class="readout-line"><span class="readout-key">Nearest reference city</span><span class="readout-value" id="result-city">—</span></div>
+      <div class="readout-line"><span class="readout-key">Surface displacement</span><span class="readout-value" id="result-distance">—</span></div>
+      <div class="readout-line"><span class="readout-key">Angular displacement</span><span class="readout-value" id="result-angle">—</span></div>
+      <div class="divider"></div>
+      <div class="readout-line"><span class="readout-key">Vertical contact speed</span><span class="readout-value" id="result-vertical-speed">—</span></div>
+      <div class="readout-line"><span class="readout-key">Sideways contact speed</span><span class="readout-value" id="result-sideways-speed">—</span></div>
+      <div class="readout-line"><span class="readout-key">Combined contact speed <button type="button" class="info-btn" data-info="contact-speed" aria-label="About combined contact speed" aria-expanded="false">i</button></span><span class="readout-value coral" id="result-contact-speed">—</span></div>
+      <div class="readout-line"><span class="readout-key">Consequence</span><span class="readout-value" id="result-classification">—</span></div>
+    </div>
+    <p class="result-consequence" id="result-consequence"></p>
   </section>
 </aside>
 

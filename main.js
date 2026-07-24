@@ -2,13 +2,30 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getRealEarthDefaults } from './defaults.js';
 import {
+  EARTH_OMEGA_RAD_S,
   EARTH_RADIUS_M,
-  advanceObjectAngle,
   buildPhysicsSnapshot,
   formatAcceleration,
   formatDistance,
   formatSpeed,
+  gravityAtRadius,
+  tangentialSpeed,
 } from './physics.js';
+import {
+  createFlightState,
+  hoverThrottle,
+  igniteFlight,
+  radialAcceleration,
+  requestLanding,
+  stepFlight,
+} from './flight.js';
+import {
+  haversineDistanceM,
+  landingCoordinates,
+  landingDirection,
+  nearestReferenceCity,
+  wrapLongitudeDeg,
+} from './geography.js';
 import { initAudio } from './audio.js';
 import { initLesson } from './lesson.js';
 import { initRecorder } from './recorder.js';
@@ -22,15 +39,20 @@ const TRAIL_MAX = 600;
 const state = {
   omegaMult: 1,
   latDeg: 35,
-  maxAltMult: 3,
+  launchLongitudeDeg: 0,
+  launchSpeedMps: 500,
+  throttle: 0.4,
   mode: 'inertia', // 'inertia' | 'hover'
   playing: true,
   showTrail: true,
   showRadii: true,
   earthAngle: 0,      // current rotation angle of Earth (rad)
   objectAngle: 0,      // object longitude in the visual inertial frame
-  ascentT: 0,          // 0..1 ascent progress
-  ascentDuration: 4.5, // seconds
+  physicsEarthAngle: 0,
+  physicsObjectAngle: 0,
+  objectTangentialSpeedMps: 0,
+  flight: createFlightState(),
+  touchdown: null,
 };
 
 // ---------- renderer / scene / camera ----------
@@ -171,6 +193,15 @@ const launchGlow = new THREE.Mesh(
 );
 earthGroup.add(launchGlow);
 
+const landingMarker = new THREE.Mesh(
+  new THREE.SphereGeometry(0.17, 16, 16),
+  new THREE.MeshBasicMaterial({
+    color: 0xffd166,
+  }),
+);
+landingMarker.visible = false;
+earthGroup.add(landingMarker);
+
 // object marker (world space — NOT a child of earthGroup, since its motion is what we're modeling)
 const objectMarker = new THREE.Mesh(
   new THREE.SphereGeometry(0.16, 16, 16),
@@ -220,11 +251,29 @@ function positionOnSphere(radius, latRad, lonRad) {
   );
 }
 
+function visualRadiusFor(altitudeM) {
+  const maxAltitudeM = EARTH_RADIUS_M * 9;
+  const normalized = Math.log1p(
+    Math.max(0, altitudeM) / 100_000,
+  ) / Math.log1p(maxAltitudeM / 100_000);
+  return EARTH_RADIUS * (1 + Math.min(1, normalized) * 4);
+}
+
 function resetLaunch() {
-  state.objectAngle = state.earthAngle;
-  state.ascentT = 0;
+  const launchLongitudeRad = THREE.MathUtils.degToRad(
+    state.launchLongitudeDeg,
+  );
+  state.objectAngle = state.earthAngle + launchLongitudeRad;
+  state.physicsEarthAngle = 0;
+  state.physicsObjectAngle = 0;
+  state.objectTangentialSpeedMps = 0;
+  state.flight = createFlightState();
+  state.touchdown = null;
   trailCount = 0;
   trailGeo.setDrawRange(0, 0);
+  landingMarker.visible = false;
+  document.getElementById('landing-result').hidden = true;
+  updateFlightUi();
 }
 
 // ---------- UI wiring ----------
@@ -235,12 +284,14 @@ function emitAction(type, value) {
 }
 
 window.onOmega = (v) => {
+  if (state.flight.phase !== 'ready') return;
   state.omegaMult = parseFloat(v);
   document.getElementById('val-omega').textContent =
     `${state.omegaMult.toFixed(1)}×`;
   emitAction('parameter', { name: 'spinMultiplier', value: state.omegaMult });
 };
 window.onLat = (v) => {
+  if (state.flight.phase !== 'ready') return;
   state.latDeg = parseFloat(v);
   const d = document.getElementById('val-lat');
   d.textContent =
@@ -248,16 +299,45 @@ window.onLat = (v) => {
   resetLaunch();
   emitAction('parameter', { name: 'latitudeDeg', value: state.latDeg });
 };
-window.onAlt = (v) => {
-  state.maxAltMult = parseFloat(v);
-  document.getElementById('val-alt').textContent =
-    `${state.maxAltMult.toFixed(1)}×R`;
+window.onLongitude = (v) => {
+  if (state.flight.phase !== 'ready') return;
+  state.launchLongitudeDeg = wrapLongitudeDeg(v);
+  document.getElementById('val-longitude').textContent =
+    `${state.launchLongitudeDeg.toFixed(0)}°`;
+  resetLaunch();
   emitAction('parameter', {
-    name: 'maxAltitudeRadius',
-    value: state.maxAltMult,
+    name: 'launchLongitudeDeg',
+    value: state.launchLongitudeDeg,
   });
 };
+window.onLaunchSpeed = (v) => {
+  if (state.flight.phase !== 'ready') return;
+  state.launchSpeedMps = Math.min(
+    7_000,
+    Math.max(0, Number(v) || 0),
+  );
+  document.getElementById('val-launch-speed').textContent =
+    `${state.launchSpeedMps.toLocaleString('en-US')} m/s`;
+  emitAction('parameter', {
+    name: 'launchSpeedMps',
+    value: state.launchSpeedMps,
+  });
+};
+window.setLaunchSpeedPreset = (speedMps) => {
+  if (state.flight.phase !== 'ready') return;
+  const input = document.getElementById('sl-launch-speed');
+  input.value = String(speedMps);
+  window.onLaunchSpeed(speedMps);
+  emitAction('launch-speed-preset', speedMps);
+};
+window.onThrottle = (v) => {
+  state.throttle = Math.min(1, Math.max(0, (Number(v) || 0) / 100));
+  document.getElementById('val-throttle').textContent =
+    `${Math.round(state.throttle * 100)}%`;
+  emitAction('throttle', Math.round(state.throttle * 100));
+};
 window.setMode = (m) => {
+  if (state.flight.phase !== 'ready') return;
   state.mode = m;
   document.getElementById('btn-mode-inertia').classList.toggle('active', m === 'inertia');
   document.getElementById('btn-mode-hover').classList.toggle('active', m === 'hover');
@@ -310,6 +390,32 @@ window.resetLaunch = () => {
   resetLaunch();
   emitAction('relaunch', true);
 };
+window.ignite = () => {
+  if (state.flight.phase !== 'ready') return;
+  state.flight = igniteFlight(state.flight, state.launchSpeedMps);
+  state.physicsEarthAngle = 0;
+  state.physicsObjectAngle = 0;
+  state.objectTangentialSpeedMps = state.mode === 'hover'
+    ? 0
+    : tangentialSpeed(
+        EARTH_OMEGA_RAD_S * state.omegaMult,
+        EARTH_RADIUS_M,
+        state.latDeg,
+      );
+  updateFlightUi();
+  emitAction('ignite', {
+    launchSpeedMps: state.launchSpeedMps,
+    throttle: state.throttle,
+    latitudeDeg: state.latDeg,
+    longitudeDeg: state.launchLongitudeDeg,
+  });
+};
+window.landNow = () => {
+  if (!['flying', 'landing'].includes(state.flight.phase)) return;
+  state.flight = requestLanding(state.flight);
+  updateFlightUi();
+  emitAction('land', true);
+};
 window.useRealEarthDefaults = () => {
   Object.assign(state, getRealEarthDefaults(state));
   document.getElementById('sl-omega').value = '1';
@@ -339,6 +445,147 @@ function animateCamera(target) {
   camAnimT = 0;
 }
 
+function updateFlightUi() {
+  const phase = state.flight.phase;
+  const ready = phase === 'ready';
+  const airborne = ['flying', 'landing'].includes(phase);
+  const labels = {
+    ready: 'Ready for ignition',
+    flying: 'Powered flight',
+    landing: 'Vertical landing burn active',
+    landed: 'Touchdown complete',
+    'range-exceeded': 'Model range exceeded — relaunch',
+  };
+  setText('flight-status', labels[phase] ?? phase);
+  document.getElementById('btn-ignite').disabled = !ready;
+  document.getElementById('btn-land').disabled =
+    !airborne || phase === 'landing';
+  for (const id of [
+    'sl-omega',
+    'sl-lat',
+    'sl-longitude',
+    'sl-launch-speed',
+    'preset-speed-low',
+    'preset-speed-high',
+    'preset-speed-space',
+    'btn-mode-inertia',
+    'btn-mode-hover',
+  ]) {
+    document.getElementById(id).disabled = !ready;
+  }
+  const requiredHover = hoverThrottle(state.flight.radiusM);
+  setText(
+    'hover-throttle-value',
+    `${Math.round(requiredHover * 100)}%`,
+  );
+  document.getElementById('hover-throttle-marker').style.left =
+    `${requiredHover * 100}%`;
+}
+
+function formatCoordinate(latitudeDeg, longitudeDeg) {
+  const latitude = `${Math.abs(latitudeDeg).toFixed(2)}°${
+    latitudeDeg >= 0 ? 'N' : 'S'
+  }`;
+  const longitude = `${Math.abs(longitudeDeg).toFixed(2)}°${
+    longitudeDeg >= 0 ? 'E' : 'W'
+  }`;
+  return `${latitude}, ${longitude}`;
+}
+
+function renderLandingResult(snapshot) {
+  setText(
+    'result-launch',
+    formatCoordinate(snapshot.latitudeDeg, snapshot.launchLongitudeDeg),
+  );
+  setText(
+    'result-landing',
+    formatCoordinate(snapshot.latitudeDeg, snapshot.landingLongitudeDeg),
+  );
+  const city = snapshot.nearestCity;
+  setText(
+    'result-city',
+    city
+      ? `${city.name}, ${city.country} (${formatDistance(city.distanceM)})`
+      : 'No reference city',
+  );
+  setText(
+    'result-distance',
+    `${formatDistance(snapshot.surfaceDistanceM)} ${snapshot.landingDirection}`,
+  );
+  setText('result-angle', `${snapshot.driftDeg.toFixed(3)}°`);
+  setText(
+    'result-vertical-speed',
+    formatSpeed(snapshot.touchdownVerticalSpeedMps),
+  );
+  setText(
+    'result-sideways-speed',
+    formatSpeed(snapshot.landingRelativeSpeedMps),
+  );
+  setText(
+    'result-contact-speed',
+    formatSpeed(snapshot.combinedContactSpeedMps),
+  );
+  setText(
+    'result-classification',
+    snapshot.contactClassification.toUpperCase(),
+  );
+  setText(
+    'result-consequence',
+    snapshot.contactClassification === 'controlled'
+      ? 'The vertical and sideways contact speeds are within this lesson’s controlled thresholds.'
+      : snapshot.mode === 'hover'
+        ? 'Earth rotated underneath, but the object did not match the destination’s eastward ground speed. Touchdown is unsafe.'
+        : 'The landing command was too late to reduce the contact speed to a controlled value.',
+  );
+  document.getElementById('landing-result').hidden = false;
+}
+
+function finalizeTouchdown(baseSnapshot) {
+  if (state.touchdown) return state.touchdown;
+  const landing = landingCoordinates({
+    latitudeDeg: state.latDeg,
+    launchLongitudeDeg: state.launchLongitudeDeg,
+    objectAngleRad: state.physicsObjectAngle,
+    earthAngleRad: state.physicsEarthAngle,
+  });
+  const launch = {
+    latitudeDeg: state.latDeg,
+    longitudeDeg: state.launchLongitudeDeg,
+  };
+  const nearestCity = nearestReferenceCity(landing);
+  const snapshot = buildPhysicsSnapshot({
+    ...baseSnapshot,
+    phase: 'landed',
+    latitudeDeg: state.latDeg,
+    launchLongitudeDeg: state.launchLongitudeDeg,
+    landingLongitudeDeg: landing.longitudeDeg,
+    surfaceDistanceM: haversineDistanceM(launch, landing),
+    landingDirection: landingDirection(
+      state.launchLongitudeDeg,
+      landing.longitudeDeg,
+    ),
+    nearestCity,
+    touchdownVerticalSpeedMps:
+      state.flight.touchdownVerticalSpeedMps,
+  });
+  state.touchdown = snapshot;
+  const landingLongitudeRad = THREE.MathUtils.degToRad(
+    landing.longitudeDeg,
+  );
+  landingMarker.position.copy(
+    positionOnSphere(
+      EARTH_RADIUS * 1.015,
+      THREE.MathUtils.degToRad(state.latDeg),
+      landingLongitudeRad,
+    ),
+  );
+  landingMarker.visible = true;
+  renderLandingResult(snapshot);
+  updateFlightUi();
+  emitAction('touchdown', snapshot);
+  return snapshot;
+}
+
 // ---------- main loop ----------
 const clock = new THREE.Clock();
 
@@ -352,6 +599,18 @@ function updateReadout(physics) {
   setText('ro-object', formatSpeed(physics.objectSpeedMps));
   setText('ro-drift', `${physics.driftDeg.toFixed(1)}°`);
   setText('ro-altitude', formatDistance(physics.altitudeM));
+  setText(
+    'ro-vertical-speed',
+    `${physics.verticalSpeedMps >= 0 ? '↑' : '↓'} ${formatSpeed(
+      Math.abs(physics.verticalSpeedMps),
+    )}`,
+  );
+  setText(
+    'ro-vertical-acceleration',
+    formatAcceleration(Math.abs(physics.verticalAccelerationMps2)),
+  );
+  setText('ro-flight-time', `${physics.flightTimeSeconds.toFixed(1)} s`);
+  setText('ro-peak-altitude', formatDistance(physics.peakAltitudeM));
   setText('ro-gravity', formatAcceleration(physics.gravityMps2));
 }
 
@@ -359,33 +618,57 @@ let lastPhysicsDispatch = 0;
 
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  const previousPhase = state.flight.phase;
 
   if (state.playing) {
     state.earthAngle += BASE_OMEGA * state.omegaMult * dt;
-    state.ascentT = Math.min(state.ascentT + dt / state.ascentDuration, 1);
+    if (['flying', 'landing'].includes(state.flight.phase)) {
+      state.physicsEarthAngle +=
+        EARTH_OMEGA_RAD_S * state.omegaMult * dt;
+      state.flight = stepFlight(state.flight, {
+        dtSeconds: dt,
+        throttle: state.throttle,
+      });
+      if (state.mode === 'inertia') {
+        const radiusRatio =
+          EARTH_RADIUS_M / Math.max(EARTH_RADIUS_M, state.flight.radiusM);
+        state.physicsObjectAngle +=
+          EARTH_OMEGA_RAD_S * state.omegaMult * radiusRatio * dt;
+        state.objectAngle +=
+          BASE_OMEGA * state.omegaMult * radiusRatio * dt;
+      }
+    }
   }
   earthGroup.rotation.y = state.earthAngle;
 
   const latRad = THREE.MathUtils.degToRad(state.latDeg);
+  const launchLongitudeRad = THREE.MathUtils.degToRad(
+    state.launchLongitudeDeg,
+  );
 
-  // launch marker sits at fixed local longitude 0 on the rotating earthGroup
-  launchMarker.position.copy(positionOnSphere(EARTH_RADIUS * 1.01, latRad, 0));
+  // Launch and landing markers are Earth children, so they rotate with it.
+  launchMarker.position.copy(
+    positionOnSphere(
+      EARTH_RADIUS * 1.01,
+      latRad,
+      launchLongitudeRad,
+    ),
+  );
   launchGlow.position.copy(launchMarker.position);
 
-  // world-space angle of the launch point right now
-  const launchWorldAngle = state.earthAngle; // local lon 0 + group rotation
-
-  const altitude = EARTH_RADIUS + state.ascentT * (state.maxAltMult - 1) * EARTH_RADIUS;
-  if (state.playing) {
-    state.objectAngle = advanceObjectAngle({
-      angleRad: state.objectAngle,
-      dtSeconds: dt,
-      visualOmegaRadS: BASE_OMEGA * state.omegaMult,
-      visualSurfaceRadius: EARTH_RADIUS,
-      visualObjectRadius: altitude,
-      mode: state.mode,
-    });
+  const launchWorldAngle = state.earthAngle + launchLongitudeRad;
+  if (state.flight.phase === 'ready') {
+    state.objectAngle = launchWorldAngle;
+  } else if (state.flight.phase === 'landed' && state.touchdown) {
+    state.objectAngle =
+      state.earthAngle +
+      THREE.MathUtils.degToRad(state.touchdown.landingLongitudeDeg);
   }
+  const altitudeM = Math.max(
+    0,
+    state.flight.radiusM - EARTH_RADIUS_M,
+  );
+  const altitude = visualRadiusFor(altitudeM);
   const objectAngle = state.objectAngle;
   const objPos = positionOnSphere(altitude, latRad, objectAngle);
   objectMarker.position.copy(objPos);
@@ -406,7 +689,11 @@ function tick() {
   altGeo.attributes.position.needsUpdate = true;
 
   // trail
-  if (state.playing && state.showTrail) {
+  if (
+    state.playing &&
+    state.showTrail &&
+    ['flying', 'landing'].includes(state.flight.phase)
+  ) {
     const idx = trailCount % TRAIL_MAX;
     trailPositions[idx * 3] = objPos.x;
     trailPositions[idx * 3 + 1] = objPos.y;
@@ -416,19 +703,40 @@ function tick() {
     trailGeo.attributes.position.needsUpdate = true;
   }
 
-  // Real-world educational readouts. The scene itself is accelerated and scaled.
-  const altitudeM =
-    state.ascentT * (state.maxAltMult - 1) * EARTH_RADIUS_M;
-  const physics = buildPhysicsSnapshot({
+  const verticalAccelerationMps2 =
+    state.flight.phase === 'landing'
+      ? state.flight.landingAccelerationMps2 -
+        gravityAtRadius(state.flight.radiusM)
+      : ['flying'].includes(state.flight.phase)
+        ? radialAcceleration(state.flight.radiusM, state.throttle)
+        : 0;
+  let physics = buildPhysicsSnapshot({
+    phase: state.flight.phase,
     latitudeDeg: state.latDeg,
+    launchLongitudeDeg: state.launchLongitudeDeg,
     altitudeM,
-    ascentProgress: state.ascentT,
+    peakAltitudeM: state.flight.peakAltitudeM,
+    flightTimeSeconds: state.flight.elapsedSeconds,
+    verticalSpeedMps: state.flight.radialVelocityMps,
+    verticalAccelerationMps2,
+    touchdownVerticalSpeedMps:
+      state.flight.touchdownVerticalSpeedMps,
+    throttle: state.throttle,
+    hoverThrottle: hoverThrottle(state.flight.radiusM),
+    ascentProgress: Math.min(1, altitudeM / 1_000_000),
     spinMultiplier: state.omegaMult,
-    earthAngleRad: launchWorldAngle,
-    objectAngleRad: objectAngle,
+    earthAngleRad: state.physicsEarthAngle,
+    objectAngleRad: state.physicsObjectAngle,
     mode: state.mode,
   });
+  if (
+    previousPhase !== 'landed' &&
+    state.flight.phase === 'landed'
+  ) {
+    physics = finalizeTouchdown(physics);
+  }
   updateReadout(physics);
+  updateFlightUi();
 
   const now = performance.now();
   if (now - lastPhysicsDispatch >= 100) {

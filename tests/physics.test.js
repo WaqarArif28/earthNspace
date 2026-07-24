@@ -6,12 +6,24 @@ import {
   advanceObjectAngle,
   angularDriftDeg,
   buildPhysicsSnapshot,
+  classifyContact,
+  combinedContactSpeed,
   formatAcceleration,
   formatDistance,
   formatSpeed,
   gravityAtRadius,
   tangentialSpeed,
 } from '../physics.js';
+
+test('combined contact speed uses perpendicular velocity components', () => {
+  assert.equal(combinedContactSpeed(3, 4), 5);
+});
+
+test('contact classification exposes controlled, dangerous, and catastrophic results', () => {
+  assert.equal(classifyContact(5, 10), 'controlled');
+  assert.equal(classifyContact(6, 0), 'dangerous');
+  assert.equal(classifyContact(0, 100), 'catastrophic');
+});
 
 test('equatorial surface speed is about 465 m/s', () => {
   assert.ok(
@@ -61,6 +73,41 @@ test('snapshot exposes live equation operands and safe values', () => {
   assert.ok(Number.isFinite(result.groundSpeedMps));
   assert.ok(Number.isFinite(result.syncSpeedMps));
   assert.ok(Number.isFinite(result.gravityMps2));
+});
+
+test('landed snapshot exposes flight, geography, and consequence values', () => {
+  const result = buildPhysicsSnapshot({
+    phase: 'landed',
+    latitudeDeg: 35,
+    launchLongitudeDeg: 0,
+    landingLongitudeDeg: -12.5,
+    altitudeM: 0,
+    peakAltitudeM: 120_000,
+    flightTimeSeconds: 95,
+    verticalSpeedMps: 4,
+    verticalAccelerationMps2: 0,
+    throttle: 0.33,
+    hoverThrottle: 0.327,
+    surfaceDistanceM: 1_100_000,
+    landingDirection: 'west',
+    nearestCity: {
+      name: 'Madrid',
+      country: 'Spain',
+      distanceM: 50_000,
+    },
+    objectSpeedMps: 0,
+    landingRelativeSpeedMps: 381,
+    spinMultiplier: 1,
+    earthAngleRad: 1,
+    objectAngleRad: 0.8,
+    mode: 'hover',
+  });
+
+  assert.equal(result.phase, 'landed');
+  assert.equal(result.landingLongitudeDeg, -12.5);
+  assert.equal(result.nearestCity.name, 'Madrid');
+  assert.equal(result.contactClassification, 'catastrophic');
+  assert.ok(Number.isFinite(result.combinedContactSpeedMps));
 });
 
 test('mode changes retained speed and relative landing speed', () => {

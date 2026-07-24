@@ -49,6 +49,31 @@ export function relativeLandingSpeed(surfaceSpeed, objectSpeed) {
   return Math.abs(surface - object);
 }
 
+export function combinedContactSpeed(verticalMps, sidewaysMps) {
+  const vertical = clampFinite(
+    Math.abs(Number(verticalMps)),
+    0,
+    Number.MAX_SAFE_INTEGER,
+    0,
+  );
+  const sideways = clampFinite(
+    Math.abs(Number(sidewaysMps)),
+    0,
+    Number.MAX_SAFE_INTEGER,
+    0,
+  );
+  return Math.hypot(vertical, sideways);
+}
+
+export function classifyContact(verticalMps, sidewaysMps) {
+  const vertical = Math.abs(Number(verticalMps) || 0);
+  const sideways = Math.abs(Number(sidewaysMps) || 0);
+  const combined = combinedContactSpeed(vertical, sideways);
+  if (combined >= 100) return 'catastrophic';
+  if (vertical <= 5 && sideways <= 10) return 'controlled';
+  return 'dangerous';
+}
+
 export function angularDriftDeg(earthAngle, objectAngle) {
   const fullTurn = Math.PI * 2;
   const earth = clampFinite(
@@ -142,22 +167,117 @@ export function buildPhysicsSnapshot(input = {}) {
   );
   const mode = input.mode === 'hover' ? 'hover' : 'inertia';
   const objectSpeedMps = mode === 'hover' ? 0 : groundSpeedMps;
+  const landingRelativeSpeedMps = relativeLandingSpeed(
+    groundSpeedMps,
+    objectSpeedMps,
+  );
+  const phase = [
+    'ready',
+    'flying',
+    'landing',
+    'landed',
+    'range-exceeded',
+  ].includes(input.phase)
+    ? input.phase
+    : 'ready';
+  const verticalSpeedMps = clampFinite(
+    input.verticalSpeedMps,
+    -Number.MAX_SAFE_INTEGER,
+    Number.MAX_SAFE_INTEGER,
+    0,
+  );
+  const touchdownVerticalSpeedMps = clampFinite(
+    Math.abs(
+      Number(
+        input.touchdownVerticalSpeedMps ?? verticalSpeedMps,
+      ),
+    ),
+    0,
+    Number.MAX_SAFE_INTEGER,
+    Math.abs(verticalSpeedMps),
+  );
+  const combinedContactSpeedMps = combinedContactSpeed(
+    touchdownVerticalSpeedMps,
+    landingRelativeSpeedMps,
+  );
+  const nearestCity = input.nearestCity &&
+    typeof input.nearestCity.name === 'string'
+    ? {
+        name: input.nearestCity.name,
+        country: String(input.nearestCity.country ?? ''),
+        distanceM: clampFinite(
+          input.nearestCity.distanceM,
+          0,
+          Number.MAX_SAFE_INTEGER,
+          0,
+        ),
+      }
+    : null;
 
   return {
+    phase,
     mode,
     ascentProgress: clampFinite(input.ascentProgress, 0, 1, 0),
     latitudeDeg,
+    launchLongitudeDeg: clampFinite(
+      input.launchLongitudeDeg,
+      -180,
+      180,
+      0,
+    ),
+    landingLongitudeDeg: clampFinite(
+      input.landingLongitudeDeg,
+      -180,
+      180,
+      0,
+    ),
     altitudeM,
+    peakAltitudeM: clampFinite(
+      input.peakAltitudeM,
+      0,
+      EARTH_RADIUS_M * 9,
+      altitudeM,
+    ),
     radiusM,
+    flightTimeSeconds: clampFinite(
+      input.flightTimeSeconds,
+      0,
+      Number.MAX_SAFE_INTEGER,
+      0,
+    ),
+    verticalSpeedMps,
+    verticalAccelerationMps2: clampFinite(
+      input.verticalAccelerationMps2,
+      -Number.MAX_SAFE_INTEGER,
+      Number.MAX_SAFE_INTEGER,
+      0,
+    ),
+    throttle: clampFinite(input.throttle, 0, 1, 0),
+    hoverThrottle: clampFinite(input.hoverThrottle, 0, 1, 0),
     spinMultiplier,
     omegaRadS,
     groundSpeedMps,
     syncSpeedMps,
     objectSpeedMps,
-    landingRelativeSpeedMps: relativeLandingSpeed(
-      groundSpeedMps,
-      objectSpeedMps,
+    landingRelativeSpeedMps,
+    touchdownVerticalSpeedMps,
+    combinedContactSpeedMps,
+    contactClassification: classifyContact(
+      touchdownVerticalSpeedMps,
+      landingRelativeSpeedMps,
     ),
+    surfaceDistanceM: clampFinite(
+      input.surfaceDistanceM,
+      0,
+      Math.PI * EARTH_RADIUS_M,
+      0,
+    ),
+    landingDirection: ['east', 'west', 'same location'].includes(
+      input.landingDirection,
+    )
+      ? input.landingDirection
+      : 'same location',
+    nearestCity,
     gravityMps2: gravityAtRadius(radiusM),
     driftDeg: angularDriftDeg(
       input.earthAngleRad,

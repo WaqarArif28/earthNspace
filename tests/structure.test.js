@@ -99,6 +99,11 @@ test('production build includes both audio modules', () => {
   assert.match(buildSource, /'defaults\.js'/);
 });
 
+test('production build includes flight and geography modules', () => {
+  assert.match(buildSource, /'flight\.js'/);
+  assert.match(buildSource, /'geography\.js'/);
+});
+
 test('Real Earth defaults control explains its scientific scope', () => {
   assert.match(html, /id="btn-real-defaults"/);
   assert.match(html, /data-info="real-defaults"/);

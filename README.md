@@ -17,15 +17,17 @@ Select **Explain it step by step** for six live stages:
    velocity continues
 3. **Altitude geometry:** `v_sync = ω(R + h) cos(latitude)`
 4. **Gravity beyond the atmosphere:** `g(r) = GM / r²`
-5. **Powered hover:** engines must cancel `v_ground` and provide
-   `F_thrust ≈ mg`
-6. **Landing-speed matching:** `v_relative = |v_ground - v_object|`
+5. **Powered flight:** `aᵣ = q a_engine - GM/r²` shows how throttle and
+   gravity determine vertical acceleration
+6. **Landing consequences:**
+   `v_contact = √(v_vertical² + v_sideways,relative²)`
 
 Every stage defines its symbols, substitutes the current slider values, solves
 the equation with units, and explains the result in plain language.
 
-The small **i** buttons explain modes, spin rate, latitude, altitude, trails,
-guide lines, ground speed, object speed, and drift.
+The small **i** buttons explain modes, spin rate, launch coordinates, initial
+speed, throttle, hover throttle, trails, guide lines, live velocities, drift,
+and touchdown results.
 
 ## Simulation controls
 
@@ -35,37 +37,53 @@ guide lines, ground speed, object speed, and drift.
   It is not a real-time display.
 - **Launch latitude:** demonstrates why surface speed is greatest near the
   equator and approaches zero near a pole.
-- **Maximum altitude:** changes the visually scaled ascent and the real-world
-  values shown in the equations.
+- **Launch longitude:** provides a real starting meridian for the calculated
+  touchdown coordinates.
+- **Initial upward speed:** choose any value from `0` to `7,000 m/s`, or use
+  the `500`, `2,000`, and `5,000 m/s` presets.
+- **Live throttle:** controls up to `30 m/s²` of engine acceleration while
+  gravity always acts. The interface marks the current hover throttle.
+- **Ignite:** starts the radial flight with the selected initial speed.
+- **Land now:** engages a bounded vertical-only landing burn without secretly
+  correcting sideways speed.
 - **View:** orbit freely or use top-down and side presets.
 - **Trajectory / radius guides:** compare the object's path and angular
   position with the rotating launch point.
 - **Real Earth defaults:** restores physical inertia mode, the real `1.0×`
-  equation spin rate, play, and relaunch. It preserves latitude and altitude
-  because they are scenario choices rather than universal constants.
+  equation spin rate, play, and relaunch. Experiment coordinates, launch
+  speed, and throttle remain selected.
 
-The scene is intentionally accelerated and visually scaled. The educational
-readouts use SI physics values, but the animation is not a full spacecraft
-trajectory or orbital propagator.
+At touchdown, the model reports launch and landing coordinates, the nearest
+reference city, surface distance and direction, angular displacement, flight
+time, peak altitude, vertical speed, sideways-relative speed, combined contact
+speed, and a controlled/dangerous/catastrophic consequence.
+
+The scene is intentionally accelerated and visually scaled. Physics readouts
+use SI values for a radial, spherical-Earth model. Atmosphere, wind, terrain,
+fuel use, changing vehicle mass, and orbital steering are omitted; this is not
+a complete rocket trajectory or re-entry prediction.
 
 ## Scientific sound
 
 Select **Enable sound** to hear procedural sonification. A quiet mechanical
 pulse follows Earth spin, while four sparse ancient-cosmic horn tones mark
-ascent milestones. There is no continuous object-movement hiss. Existing
-control cues remain distinct. The tones make silent data audible; they do not
-represent sound traveling through space. Sound is generated locally, uses no
-microphone, and is included in session video when enabled.
+ascent milestones. A restrained engine tone follows active throttle and fades
+fully at zero. Ignition, landing burn, and touchdown have brief distinct cues.
+There is no continuous object-movement hiss or alarm loop. The tones make
+silent data audible; they do not represent sound traveling through space.
+Sound is generated locally, uses no microphone, and is included in session
+video when enabled.
 
 ## Recording
 
 Select **Record** to capture:
 
 - a WebM video of the Three.js canvas;
-- mode, parameter, pause, relaunch, view, and lesson-step actions;
+- mode, coordinates, launch speed, ignition, throttle, landing, touchdown,
+  pause, relaunch, view, and lesson-step actions;
 - periodic physics snapshots;
-- a generated text explanation with setup, actions, formula results, maximum
-  drift, and the final conclusion.
+- a generated text explanation with solved thrust/gravity, landing-coordinate,
+  sideways-speed, and combined-contact equations.
 
 After selecting **Stop**, the site offers separate video and text downloads.
 Everything stays in the browser. It does not use a microphone, camera, account,
@@ -100,6 +118,8 @@ npm test
 - `main.js` — Three.js scene and normalized simulation state
 - `audio.js` — procedural Web Audio voices, cues, and controls
 - `audio-mapping.js` — safe physics-to-sound parameter mapping
+- `flight.js` — pure radial flight state, thrust, gravity, and landing guidance
+- `geography.js` — touchdown coordinates, distance, direction, and reference cities
 - `physics.js` — pure equations, validation, and unit formatting
 - `lesson.js` — six lesson stages and information popovers
 - `session.js` — deterministic event logging and explanations

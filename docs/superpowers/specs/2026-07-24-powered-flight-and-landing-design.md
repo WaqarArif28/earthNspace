@@ -108,11 +108,13 @@ maximum-altitude control is removed; peak altitude becomes a measured result of
 initial speed, throttle, gravity, and flight time.
 
 The landing controller is a transparent vertical autopilot. It derives a
-bounded target descent speed from remaining altitude and applies only radial
-thrust using the same `30 m/s²` engine limit. It targets at most `5 m/s`
-downward at contact, but it does not guarantee a gentle landing when commanded
-too late to stop. The interface reports when it is active. Fuel use and vehicle
-mass change are outside this lesson's scope.
+bounded target descent speed from remaining altitude and may rotate the
+idealized vehicle to command radial acceleration inward or outward, limited to
+`30 m/s²` in either direction. This lets `Land now` arrest an ascent immediately
+without changing east-west velocity. It targets at most `5 m/s` downward at
+contact, but it does not guarantee a gentle landing when commanded too late to
+stop. The interface reports when it is active. Vehicle attitude, fuel use, and
+vehicle mass change are outside this lesson's scope.
 
 ### Sideways motion
 

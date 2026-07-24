@@ -44,6 +44,22 @@ test('audio mapping has no continuous movement-noise parameters', () => {
   assert.equal('movementFilterHz' in result, false);
 });
 
+test('engine sound fades fully at zero throttle and stays restrained', () => {
+  const silent = mapSnapshotToAudio({
+    spinMultiplier: 1,
+    throttle: 0,
+    phase: 'flying',
+  });
+  const powered = mapSnapshotToAudio({
+    spinMultiplier: 1,
+    throttle: 1,
+    phase: 'flying',
+  });
+  assert.equal(silent.engineGain, 0);
+  assert.ok(powered.engineGain > 0 && powered.engineGain <= 0.05);
+  assert.ok(powered.engineToneHz >= 55 && powered.engineToneHz <= 130);
+});
+
 test('ascent milestones fire only when crossed and not previously fired', () => {
   assert.deepEqual(
     getCrossedMilestones(0.1, 0.4, new Set([0.15])),
@@ -91,4 +107,21 @@ test('actions map to restrained named cue families', () => {
     name: 'lesson-open',
     minimumGapMs: 160,
   });
+  assert.deepEqual(cueForAction('ignite', true), {
+    name: 'ignite',
+    minimumGapMs: 250,
+  });
+  assert.deepEqual(cueForAction('land', true), {
+    name: 'landing',
+    minimumGapMs: 250,
+  });
+  assert.deepEqual(
+    cueForAction('touchdown', {
+      contactClassification: 'catastrophic',
+    }),
+    {
+      name: 'impact-heavy',
+      minimumGapMs: 400,
+    },
+  );
 });

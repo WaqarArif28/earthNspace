@@ -11,7 +11,10 @@ function normalize(value, min, max) {
 
 export function mapSnapshotToAudio(snapshot = {}, playing = true) {
   const spin = normalize(snapshot.spinMultiplier, 0.1, 4);
+  const throttle = normalize(snapshot.throttle, 0, 1);
   const active = Boolean(playing);
+  const engineActive =
+    active && ['flying', 'landing'].includes(snapshot.phase);
 
   return {
     earthPulseHz: 0.45 + spin * 1.65,
@@ -19,6 +22,13 @@ export function mapSnapshotToAudio(snapshot = {}, playing = true) {
     earthGain: active ? 0.018 + spin * 0.027 : 0,
     hoverGain:
       active && snapshot.mode === 'hover' ? 0.026 : 0,
+    engineToneHz: 55 + throttle * 75,
+    engineGain:
+      engineActive && throttle > 0
+        ? Math.min(0.05, 0.008 + throttle * 0.032)
+        : 0,
+    landingGain:
+      active && snapshot.phase === 'landing' ? 0.018 : 0,
   };
 }
 
@@ -59,6 +69,17 @@ export function cueForAction(type, value) {
       minimumGapMs: 120,
     },
     relaunch: { name: 'launch', minimumGapMs: 250 },
+    ignite: { name: 'ignite', minimumGapMs: 250 },
+    land: { name: 'landing', minimumGapMs: 250 },
+    touchdown: {
+      name:
+        value?.contactClassification === 'controlled'
+          ? 'touchdown-safe'
+          : value?.contactClassification === 'catastrophic'
+            ? 'impact-heavy'
+            : 'impact',
+      minimumGapMs: 400,
+    },
     record: {
       name: value === 'start' ? 'record-start' : 'record-stop',
       minimumGapMs: 250,

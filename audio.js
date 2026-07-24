@@ -26,6 +26,9 @@ export function initAudio({ root = document, target = window } = {}) {
     earthPulse: null,
     earthGain: null,
     hoverGain: null,
+    engine: null,
+    engineGain: null,
+    landingGain: null,
     effects: null,
   };
 
@@ -85,11 +88,30 @@ export function initAudio({ root = document, target = window } = {}) {
     hoverTwo.connect(hoverMix);
     hoverMix.connect(hoverGain).connect(ambient);
 
+    const engine = context.createOscillator();
+    const engineFilter = context.createBiquadFilter();
+    const engineGain = context.createGain();
+    engine.type = 'sawtooth';
+    engine.frequency.value = 55;
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = 190;
+    engineGain.gain.value = 0;
+    engine.connect(engineFilter).connect(engineGain).connect(ambient);
+
+    const landingTone = context.createOscillator();
+    const landingGain = context.createGain();
+    landingTone.type = 'triangle';
+    landingTone.frequency.value = 82;
+    landingGain.gain.value = 0;
+    landingTone.connect(landingGain).connect(ambient);
+
     for (const source of [
       earthCarrier,
       earthPulse,
       hoverOne,
       hoverTwo,
+      engine,
+      landingTone,
     ]) {
       source.start();
     }
@@ -99,6 +121,9 @@ export function initAudio({ root = document, target = window } = {}) {
       earthPulse,
       earthGain,
       hoverGain,
+      engine,
+      engineGain,
+      landingGain,
       effects,
     });
   }
@@ -156,6 +181,11 @@ export function initAudio({ root = document, target = window } = {}) {
       play: [[330, 0, 0.1], [440, 0.08, 0.14]],
       pause: [[440, 0, 0.1], [330, 0.08, 0.14]],
       launch: [[164, 0, 0.12], [247, 0.1, 0.15], [370, 0.2, 0.2]],
+      ignite: [[73, 0, 0.22, 0.028], [110, 0.08, 0.3, 0.02]],
+      landing: [[147, 0, 0.15, 0.018], [98, 0.1, 0.32, 0.022]],
+      'touchdown-safe': [[196, 0, 0.18, 0.018], [294, 0.08, 0.26, 0.016]],
+      impact: [[73, 0, 0.18, 0.028]],
+      'impact-heavy': [[49, 0, 0.28, 0.04], [73, 0.03, 0.2, 0.022]],
       'lesson-open': [[392, 0, 0.12], [523, 0.08, 0.16]],
       'lesson-close': [[523, 0, 0.1], [392, 0.07, 0.14]],
       lesson: [[494, 0, 0.08], [587, 0.06, 0.12]],
@@ -231,6 +261,9 @@ export function initAudio({ root = document, target = window } = {}) {
     smooth(voices.earthCarrier.frequency, values.earthToneHz);
     smooth(voices.earthGain.gain, values.earthGain);
     smooth(voices.hoverGain.gain, values.hoverGain);
+    smooth(voices.engine.frequency, values.engineToneHz);
+    smooth(voices.engineGain.gain, values.engineGain);
+    smooth(voices.landingGain.gain, values.landingGain);
 
     if (!hasProgressBaseline) {
       previousAscentProgress = progress;
